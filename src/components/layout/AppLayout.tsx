@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopHeader } from './TopHeader';
+import { SaveLoginPrompt } from '@/components/auth/SaveLoginPrompt';
 
 export const AppLayout: React.FC = () => {
   // Desktop-first: expanded by default, collapses when user toggles
@@ -55,6 +56,9 @@ export const AppLayout: React.FC = () => {
           </div>
         </footer>
       </div>
+
+      {/* Ask to Save Login Details after signing in */}
+      <SaveLoginPrompt />
     </div>
   );
 };

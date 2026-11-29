@@ -85,11 +85,14 @@ interface AccountingContextType {
   activeRole: EmployeeRole;
   activeEmployee: Employee;
   isAuthenticated: boolean;
+  showSaveLoginPrompt: boolean;
   openingCashBalance: number;
   setOpeningCashBalance: (amount: number) => void;
   setActiveRole: (role: EmployeeRole) => void;
   setActiveEmployee: (emp: Employee) => void;
-  login: (role: EmployeeRole, employee?: Employee) => void;
+  login: (role: EmployeeRole, employee?: Employee, remember?: boolean) => void;
+  saveLoginDetails: () => void;
+  dismissSaveLoginPrompt: () => void;
   logout: () => void;
   addReceipt: (input: NewReceiptInput) => Transaction;
   addPayment: (input: NewPaymentInput) => Transaction;
@@ -147,6 +150,7 @@ const ACTIVITY_LOGS_KEY = 'skc_activity_logs_v3';
 const DEMO_ROLE_KEY = 'skc_demo_role_v3';
 const AUTH_SESSION_KEY = 'skc_is_authenticated_v1';
 const AUTH_EMP_ID_KEY = 'skc_auth_employee_id_v1';
+const SAVED_AUTH_KEY = 'skc_saved_auth_v1';
 const TODAY_STR = '2026-11-25';
 
 const AccountingContext = createContext<AccountingContextType | undefined>(undefined);
@@ -279,14 +283,26 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
     try {
+      const saved = localStorage.getItem(SAVED_AUTH_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.employeeId) return true;
+      }
       return sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
     } catch {
       return false;
     }
   });
 
+  const [showSaveLoginPrompt, setShowSaveLoginPrompt] = useState<boolean>(false);
+
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(() => {
     try {
+      const saved = localStorage.getItem(SAVED_AUTH_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.employeeId) return parsed.employeeId;
+      }
       return sessionStorage.getItem(AUTH_EMP_ID_KEY);
     } catch {
       return null;
@@ -295,6 +311,13 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const [activeRole, setActiveRoleState] = useState<EmployeeRole>(() => {
     try {
+      const saved = localStorage.getItem(SAVED_AUTH_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.role === 'Admin' || parsed?.role === 'Accountant' || parsed?.role === 'Employee') {
+          return parsed.role;
+        }
+      }
       const stored = localStorage.getItem(DEMO_ROLE_KEY);
       if (stored === 'Admin' || stored === 'Accountant' || stored === 'Employee') {
         return stored;
@@ -336,7 +359,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   };
 
-  const login = (role: EmployeeRole, employee?: Employee) => {
+  const login = (role: EmployeeRole, employee?: Employee, remember: boolean = false) => {
     setActiveRoleState(role);
     setIsAuthenticated(true);
     const targetEmp =
@@ -352,17 +375,55 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (targetEmp?.id) {
         sessionStorage.setItem(AUTH_EMP_ID_KEY, targetEmp.id);
       }
+
+      if (remember && targetEmp?.id) {
+        localStorage.setItem(
+          SAVED_AUTH_KEY,
+          JSON.stringify({ role, employeeId: targetEmp.id })
+        );
+        setShowSaveLoginPrompt(false);
+      } else {
+        // Check if already saved for this exact user
+        const existing = localStorage.getItem(SAVED_AUTH_KEY);
+        const parsed = existing ? JSON.parse(existing) : null;
+        if (parsed?.employeeId === targetEmp?.id) {
+          setShowSaveLoginPrompt(false);
+        } else {
+          setShowSaveLoginPrompt(true);
+        }
+      }
     } catch {
       // ignore
     }
   };
 
+  const saveLoginDetails = () => {
+    try {
+      localStorage.setItem(
+        SAVED_AUTH_KEY,
+        JSON.stringify({
+          role: activeRole,
+          employeeId: activeEmployee.id,
+        })
+      );
+    } catch {
+      // ignore
+    }
+    setShowSaveLoginPrompt(false);
+  };
+
+  const dismissSaveLoginPrompt = () => {
+    setShowSaveLoginPrompt(false);
+  };
+
   const logout = () => {
     setIsAuthenticated(false);
+    setShowSaveLoginPrompt(false);
     setSelectedEmployeeId(null);
     try {
       sessionStorage.removeItem(AUTH_SESSION_KEY);
       sessionStorage.removeItem(AUTH_EMP_ID_KEY);
+      localStorage.removeItem(SAVED_AUTH_KEY);
     } catch {
       // ignore
     }
@@ -1192,7 +1253,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         activeEmployee,
         setActiveEmployee,
         isAuthenticated,
+        showSaveLoginPrompt,
         login,
+        saveLoginDetails,
+        dismissSaveLoginPrompt,
         logout,
         openingCashBalance,
         setOpeningCashBalance,
