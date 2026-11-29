@@ -134,17 +134,17 @@ interface AccountingContextType {
   };
 }
 
-const STORAGE_KEY = 'skc_accounting_transactions_v3';
-const CATEGORIES_KEY = 'skc_expense_categories_v2';
-const OPENING_CASH_KEY = 'skc_opening_cash_v2';
-const BANK_ACCOUNTS_KEY = 'skc_bank_accounts_v2';
-const CUSTOMERS_KEY = 'skc_customers_v2';
-const CHIT_GROUPS_KEY = 'skc_chit_groups_v2';
-const EMPLOYEES_KEY = 'skc_employees_v2';
-const COMPANY_SETTINGS_KEY = 'skc_company_settings_v2';
-const FINANCIAL_SETTINGS_KEY = 'skc_financial_settings_v2';
-const ACTIVITY_LOGS_KEY = 'skc_activity_logs_v2';
-const DEMO_ROLE_KEY = 'skc_demo_role_v2';
+const STORAGE_KEY = 'skc_accounting_transactions_v4';
+const CATEGORIES_KEY = 'skc_expense_categories_v3';
+const OPENING_CASH_KEY = 'skc_opening_cash_v3';
+const BANK_ACCOUNTS_KEY = 'skc_bank_accounts_v3';
+const CUSTOMERS_KEY = 'skc_customers_v3';
+const CHIT_GROUPS_KEY = 'skc_chit_groups_v3';
+const EMPLOYEES_KEY = 'skc_employees_v3';
+const COMPANY_SETTINGS_KEY = 'skc_company_settings_v3';
+const FINANCIAL_SETTINGS_KEY = 'skc_financial_settings_v3';
+const ACTIVITY_LOGS_KEY = 'skc_activity_logs_v3';
+const DEMO_ROLE_KEY = 'skc_demo_role_v3';
 const AUTH_SESSION_KEY = 'skc_is_authenticated_v1';
 const AUTH_EMP_ID_KEY = 'skc_auth_employee_id_v1';
 const TODAY_STR = '2026-11-25';

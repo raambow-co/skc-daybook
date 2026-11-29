@@ -65,7 +65,7 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
 };
 
 export const DEFAULT_FINANCIAL_SETTINGS: FinancialSettings = {
-  openingCashBalance: 25000,
+  openingCashBalance: 0,
   openingCashDate: '2026-11-25',
   receiptPrefix: 'RCP-2026-',
   voucherPrefix: 'PV-2026-',
@@ -158,74 +158,7 @@ export const MOCK_EMPLOYEES: Employee[] = [
   },
 ];
 
-export const MOCK_ACTIVITY_LOGS: ActivityLogEntry[] = [
-  {
-    id: 'LOG-1001',
-    timestamp: '2026-11-25T17:30:00Z',
-    date: '2026-11-25',
-    time: '05:30 PM',
-    employeeName: 'S. Murthy (Cashier)',
-    action: 'CONTRA_TRANSFER',
-    module: 'Bank Book',
-    refNumber: 'CON-1001',
-    description: 'Vault cash deposit of ₹30,000 into SBI Current Account (**** 4892)',
-  },
-  {
-    id: 'LOG-1002',
-    timestamp: '2026-11-25T17:10:00Z',
-    date: '2026-11-25',
-    time: '05:10 PM',
-    employeeName: 'S. Murthy (Cashier)',
-    action: 'CREATE',
-    module: 'Payments',
-    refNumber: 'PV-2026-1055',
-    description: 'Recorded travel expense voucher for ₹800 to Local Petrol Bunk',
-  },
-  {
-    id: 'LOG-1003',
-    timestamp: '2026-11-25T16:45:00Z',
-    date: '2026-11-25',
-    time: '04:45 PM',
-    employeeName: 'S. Murthy (Cashier)',
-    action: 'CREATE',
-    module: 'Receipts',
-    refNumber: 'RCP-2026-1059',
-    description: 'Received ₹10,000 cash collection from T. Rama Rao (SKC-5L-50M, TK-11)',
-  },
-  {
-    id: 'LOG-1004',
-    timestamp: '2026-11-25T14:45:00Z',
-    date: '2026-11-25',
-    time: '02:45 PM',
-    employeeName: 'S. Murthy (Cashier)',
-    action: 'CREATE',
-    module: 'Receipts',
-    refNumber: 'RCP-2026-1056',
-    description: 'Accepted Cheque for ₹50,000 from D. Srinivas Rao (Pending Clearance)',
-  },
-  {
-    id: 'LOG-1005',
-    timestamp: '2026-11-25T12:00:00Z',
-    date: '2026-11-25',
-    time: '12:00 PM',
-    employeeName: 'P. Venugopal (Accountant)',
-    action: 'SETTINGS_CHANGE',
-    module: 'Settings',
-    refNumber: 'SETT-001',
-    description: 'Verified statutory registration license & branch contact numbers',
-  },
-  {
-    id: 'LOG-1006',
-    timestamp: '2026-11-25T10:15:00Z',
-    date: '2026-11-25',
-    time: '10:15 AM',
-    employeeName: 'Narendra Varma (Admin)',
-    action: 'UPDATE',
-    module: 'Chit Groups',
-    refNumber: 'SK-001',
-    description: 'Allocated subscriber ticket TK-01 to M. Ramesh Kumar',
-  },
-];
+export const MOCK_ACTIVITY_LOGS: ActivityLogEntry[] = [];
 
 export interface ModulePermission {
   module: string;

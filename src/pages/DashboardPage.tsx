@@ -9,6 +9,7 @@ import {
   Clock,
   Search,
   Plus,
+  Minus,
   BookOpen,
   Filter,
   ChevronLeft,
@@ -17,7 +18,12 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
+import { Transaction } from '@/data/mockAccountingData';
 import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+import { NewReceiptModal } from '@/components/receipts/NewReceiptModal';
+import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
+import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
+import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'IN' | 'OUT' | 'CASH' | 'BANK';
@@ -34,6 +40,12 @@ export const DashboardPage: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<TxnTypeFilter>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Modal states for direct pop-up entry from Dashboard
+  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [printReceiptTxn, setPrintReceiptTxn] = useState<Transaction | null>(null);
+  const [printPaymentTxn, setPrintPaymentTxn] = useState<Transaction | null>(null);
 
   // Live real-time clock update (DD/MM/YYYY and 12-hour hh:mm:ss A)
   useEffect(() => {
@@ -384,22 +396,24 @@ export const DashboardPage: React.FC = () => {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* New Receipt Button */}
-          <Link
-            to="/receipts"
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors"
+          <button
+            type="button"
+            onClick={() => setIsReceiptModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>+ New Receipt</span>
-          </Link>
+            <span>New Receipt</span>
+          </button>
 
           {/* New Payment Button */}
-          <Link
-            to="/payments"
-            className="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-600 transition-colors"
+          <button
+            type="button"
+            onClick={() => setIsPaymentModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-600 transition-colors cursor-pointer"
           >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>- New Payment</span>
-          </Link>
+            <Minus className="h-4 w-4 stroke-[2.5]" />
+            <span>New Payment</span>
+          </button>
 
           {/* View Day Book Button */}
           <Link
@@ -743,6 +757,41 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Pop-up Modals for New Receipt & New Payment */}
+      <NewReceiptModal
+        isOpen={isReceiptModalOpen}
+        onClose={() => setIsReceiptModalOpen(false)}
+        onSaved={(savedTxn, shouldPrint) => {
+          setIsReceiptModalOpen(false);
+          setCurrentPage(1);
+          if (shouldPrint) {
+            setPrintReceiptTxn(savedTxn);
+          }
+        }}
+      />
+
+      <NewPaymentModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        onSaved={(savedTxn, shouldPrint) => {
+          setIsPaymentModalOpen(false);
+          setCurrentPage(1);
+          if (shouldPrint) {
+            setPrintPaymentTxn(savedTxn);
+          }
+        }}
+      />
+
+      <PrintReceiptModal
+        receipt={printReceiptTxn}
+        onClose={() => setPrintReceiptTxn(null)}
+      />
+
+      <PrintPaymentVoucherModal
+        payment={printPaymentTxn}
+        onClose={() => setPrintPaymentTxn(null)}
+      />
     </div>
   );
 };
