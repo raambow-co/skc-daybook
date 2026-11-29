@@ -1,0 +1,1237 @@
+import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import {
+  MOCK_TRANSACTIONS,
+  BASE_OPENING_CASH,
+  DEFAULT_BANK_ACCOUNTS,
+  DEFAULT_EXPENSE_CATEGORIES,
+  BankAccount,
+  Transaction,
+} from '@/data/mockAccountingData';
+import { Customer, MOCK_CUSTOMERS } from '@/data/mockCustomers';
+import { ChitGroup, ChitTicket, MOCK_CHIT_GROUPS_DETAILED } from '@/data/mockChitGroups';
+import {
+  Employee,
+  EmployeeRole,
+  CompanySettings,
+  FinancialSettings,
+  ActivityLogEntry,
+  MOCK_EMPLOYEES,
+  MOCK_ACTIVITY_LOGS,
+  DEFAULT_COMPANY_SETTINGS,
+  DEFAULT_FINANCIAL_SETTINGS,
+} from '@/data/mockEmployees';
+
+interface NewReceiptInput {
+  customerName: string;
+  particulars: string;
+  chitGroup: string;
+  ticketNumber?: string;
+  category?: string;
+  paymentMode: 'Cash' | 'UPI / GPay' | 'NEFT / RTGS' | 'Cheque';
+  bankAccountId?: string;
+  bankAccountName?: string;
+  amount: number;
+  recordedBy?: string;
+  refNumber?: string;
+  chequeStatus?: 'CLEARED' | 'PENDING' | 'BOUNCED';
+  remarks?: string;
+  date?: string;
+  time?: string;
+}
+
+export interface NewPaymentInput {
+  paidTo: string;
+  category: string;
+  particulars: string;
+  chitGroup?: string;
+  ticketNumber?: string;
+  paymentMode: 'Cash' | 'UPI / GPay' | 'NEFT / RTGS' | 'Cheque';
+  bankAccountId?: string;
+  bankAccountName?: string;
+  amount: number;
+  recordedBy?: string;
+  refNumber?: string;
+  chequeStatus?: 'CLEARED' | 'PENDING' | 'BOUNCED';
+  remarks?: string;
+  date?: string;
+  time?: string;
+}
+
+export interface ContraTransferInput {
+  type: 'CONTRA_DEPOSIT' | 'CONTRA_WITHDRAWAL' | 'CONTRA_TRANSFER';
+  amount: number;
+  bankAccountId: string;
+  bankAccountName: string;
+  targetBankAccountId?: string;
+  targetBankAccountName?: string;
+  particulars: string;
+  refNumber?: string;
+  remarks?: string;
+  date?: string;
+  time?: string;
+  recordedBy?: string;
+}
+
+interface AccountingContextType {
+  transactions: Transaction[];
+  categories: string[];
+  bankAccounts: BankAccount[];
+  customers: Customer[];
+  chitGroups: ChitGroup[];
+  employees: Employee[];
+  companySettings: CompanySettings;
+  financialSettings: FinancialSettings;
+  activityLogs: ActivityLogEntry[];
+  activeRole: EmployeeRole;
+  activeEmployee: Employee;
+  isAuthenticated: boolean;
+  openingCashBalance: number;
+  setOpeningCashBalance: (amount: number) => void;
+  setActiveRole: (role: EmployeeRole) => void;
+  setActiveEmployee: (emp: Employee) => void;
+  login: (role: EmployeeRole, employee?: Employee) => void;
+  logout: () => void;
+  addReceipt: (input: NewReceiptInput) => Transaction;
+  addPayment: (input: NewPaymentInput) => Transaction;
+  addContraTransfer: (input: ContraTransferInput) => Transaction;
+  addBankAccount: (acc: Omit<BankAccount, 'id'>) => void;
+  updateChequeStatus: (txnId: string, status: 'CLEARED' | 'PENDING' | 'BOUNCED') => void;
+  addCategory: (categoryName: string) => void;
+  addCustomer: (data: Omit<Customer, 'id'>) => Customer;
+  updateCustomer: (id: string, data: Partial<Customer>) => void;
+  toggleCustomerStatus: (id: string) => void;
+  getNextCustomerId: () => string;
+  addChitGroup: (group: Omit<ChitGroup, 'id' | 'tickets'> & { initialTickets?: ChitTicket[] }) => ChitGroup;
+  updateChitGroup: (groupCode: string, data: Partial<ChitGroup>) => void;
+  assignTicket: (groupCode: string, ticketNumber: string, customerId: string, remarks?: string) => boolean;
+  vacateTicket: (groupCode: string, ticketNumber: string) => boolean;
+  toggleTicketPrized: (groupCode: string, ticketNumber: string) => void;
+  addEmployee: (emp: Omit<Employee, 'id'>) => Employee;
+  updateEmployee: (id: string, data: Partial<Employee>) => void;
+  toggleEmployeeStatus: (id: string) => void;
+  updateCompanySettings: (data: Partial<CompanySettings>) => void;
+  updateFinancialSettings: (data: Partial<FinancialSettings>) => void;
+  logActivity: (entry: Omit<ActivityLogEntry, 'id' | 'timestamp' | 'date' | 'time'>) => void;
+  resetTransactions: () => void;
+  getNextReceiptNumber: () => string;
+  getNextVoucherNumber: () => string;
+  // Financial metrics for today (2026-11-25)
+  todayMetrics: {
+    totalCollections: number;
+    cashCollections: number;
+    bankCollections: number;
+    totalReceiptsCount: number;
+    totalPayments: number;
+    cashPayments: number;
+    bankPayments: number;
+    totalPaymentsCount: number;
+    openingCash: number;
+    currentCashInHand: number;
+    openingBankBalance: number;
+    currentBankBalance: number;
+    totalBankReceipts: number;
+    totalBankPayments: number;
+  };
+}
+
+const STORAGE_KEY = 'skc_accounting_transactions_v3';
+const CATEGORIES_KEY = 'skc_expense_categories_v2';
+const OPENING_CASH_KEY = 'skc_opening_cash_v2';
+const BANK_ACCOUNTS_KEY = 'skc_bank_accounts_v2';
+const CUSTOMERS_KEY = 'skc_customers_v2';
+const CHIT_GROUPS_KEY = 'skc_chit_groups_v2';
+const EMPLOYEES_KEY = 'skc_employees_v2';
+const COMPANY_SETTINGS_KEY = 'skc_company_settings_v2';
+const FINANCIAL_SETTINGS_KEY = 'skc_financial_settings_v2';
+const ACTIVITY_LOGS_KEY = 'skc_activity_logs_v2';
+const DEMO_ROLE_KEY = 'skc_demo_role_v2';
+const AUTH_SESSION_KEY = 'skc_is_authenticated_v1';
+const AUTH_EMP_ID_KEY = 'skc_auth_employee_id_v1';
+const TODAY_STR = '2026-11-25';
+
+const AccountingContext = createContext<AccountingContextType | undefined>(undefined);
+
+export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return MOCK_TRANSACTIONS;
+  });
+
+  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>(() => {
+    try {
+      const stored = localStorage.getItem(BANK_ACCOUNTS_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_BANK_ACCOUNTS;
+  });
+
+  const [categories, setCategories] = useState<string[]>(() => {
+    try {
+      const storedCats = localStorage.getItem(CATEGORIES_KEY);
+      if (storedCats) {
+        const parsed = JSON.parse(storedCats);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_EXPENSE_CATEGORIES;
+  });
+
+  const [customers, setCustomers] = useState<Customer[]>(() => {
+    try {
+      const storedCusts = localStorage.getItem(CUSTOMERS_KEY);
+      if (storedCusts) {
+        const parsed = JSON.parse(storedCusts);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return MOCK_CUSTOMERS;
+  });
+
+  const [chitGroups, setChitGroups] = useState<ChitGroup[]>(() => {
+    try {
+      const stored = localStorage.getItem(CHIT_GROUPS_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return MOCK_CHIT_GROUPS_DETAILED;
+  });
+
+  const [employees, setEmployees] = useState<Employee[]>(() => {
+    try {
+      const stored = localStorage.getItem(EMPLOYEES_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return MOCK_EMPLOYEES;
+  });
+
+  const [companySettings, setCompanySettings] = useState<CompanySettings>(() => {
+    try {
+      const stored = localStorage.getItem(COMPANY_SETTINGS_KEY);
+      if (stored) {
+        return { ...DEFAULT_COMPANY_SETTINGS, ...JSON.parse(stored) };
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_COMPANY_SETTINGS;
+  });
+
+  const [financialSettings, setFinancialSettings] = useState<FinancialSettings>(() => {
+    try {
+      const stored = localStorage.getItem(FINANCIAL_SETTINGS_KEY);
+      if (stored) {
+        return { ...DEFAULT_FINANCIAL_SETTINGS, ...JSON.parse(stored) };
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_FINANCIAL_SETTINGS;
+  });
+
+  const [activityLogs, setActivityLogs] = useState<ActivityLogEntry[]>(() => {
+    try {
+      const stored = localStorage.getItem(ACTIVITY_LOGS_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return MOCK_ACTIVITY_LOGS;
+  });
+
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(AUTH_EMP_ID_KEY);
+    } catch {
+      return null;
+    }
+  });
+
+  const [activeRole, setActiveRoleState] = useState<EmployeeRole>(() => {
+    try {
+      const stored = localStorage.getItem(DEMO_ROLE_KEY);
+      if (stored === 'Admin' || stored === 'Accountant' || stored === 'Employee') {
+        return stored;
+      }
+    } catch {
+      // ignore
+    }
+    return 'Admin';
+  });
+
+  const setActiveRole = (role: EmployeeRole) => {
+    setActiveRoleState(role);
+    setSelectedEmployeeId(null);
+    try {
+      localStorage.setItem(DEMO_ROLE_KEY, role);
+      sessionStorage.removeItem(AUTH_EMP_ID_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  const activeEmployee = useMemo(() => {
+    if (selectedEmployeeId) {
+      const exact = employees.find((e) => e.id === selectedEmployeeId && e.status === 'Active');
+      if (exact) return exact;
+    }
+    const matched = employees.find((e) => e.role === activeRole && e.status === 'Active');
+    return matched || employees[0] || MOCK_EMPLOYEES[0];
+  }, [employees, activeRole, selectedEmployeeId]);
+
+  const setActiveEmployee = (emp: Employee) => {
+    setActiveRoleState(emp.role);
+    setSelectedEmployeeId(emp.id);
+    try {
+      localStorage.setItem(DEMO_ROLE_KEY, emp.role);
+      sessionStorage.setItem(AUTH_EMP_ID_KEY, emp.id);
+    } catch {
+      // ignore
+    }
+  };
+
+  const login = (role: EmployeeRole, employee?: Employee) => {
+    setActiveRoleState(role);
+    setIsAuthenticated(true);
+    const targetEmp =
+      employee ||
+      employees.find((e) => e.role === role && e.status === 'Active') ||
+      employees[0] ||
+      MOCK_EMPLOYEES[0];
+    setSelectedEmployeeId(targetEmp?.id || null);
+
+    try {
+      localStorage.setItem(DEMO_ROLE_KEY, role);
+      sessionStorage.setItem(AUTH_SESSION_KEY, 'true');
+      if (targetEmp?.id) {
+        sessionStorage.setItem(AUTH_EMP_ID_KEY, targetEmp.id);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const logout = () => {
+    setIsAuthenticated(false);
+    setSelectedEmployeeId(null);
+    try {
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      sessionStorage.removeItem(AUTH_EMP_ID_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  const [openingCashBalance, setOpeningCashBalanceState] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(OPENING_CASH_KEY);
+      if (saved) {
+        const num = parseFloat(saved);
+        if (!isNaN(num)) return num;
+      }
+    } catch {
+      // ignore
+    }
+    return BASE_OPENING_CASH;
+  });
+
+  const setOpeningCashBalance = (amount: number) => {
+    setOpeningCashBalanceState(amount);
+    try {
+      localStorage.setItem(OPENING_CASH_KEY, String(amount));
+    } catch {
+      // ignore
+    }
+  };
+
+  // Save to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+    } catch {
+      // ignore
+    }
+  }, [transactions]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BANK_ACCOUNTS_KEY, JSON.stringify(bankAccounts));
+    } catch {
+      // ignore
+    }
+  }, [bankAccounts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
+    } catch {
+      // ignore
+    }
+  }, [categories]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOMERS_KEY, JSON.stringify(customers));
+    } catch {
+      // ignore
+    }
+  }, [customers]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CHIT_GROUPS_KEY, JSON.stringify(chitGroups));
+    } catch {
+      // ignore
+    }
+  }, [chitGroups]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EMPLOYEES_KEY, JSON.stringify(employees));
+    } catch {
+      // ignore
+    }
+  }, [employees]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COMPANY_SETTINGS_KEY, JSON.stringify(companySettings));
+    } catch {
+      // ignore
+    }
+  }, [companySettings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FINANCIAL_SETTINGS_KEY, JSON.stringify(financialSettings));
+    } catch {
+      // ignore
+    }
+  }, [financialSettings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACTIVITY_LOGS_KEY, JSON.stringify(activityLogs));
+    } catch {
+      // ignore
+    }
+  }, [activityLogs]);
+
+  // Next receipt number
+  const getNextReceiptNumber = (): string => {
+    const receiptNumbers = transactions
+      .filter((t) => t.type === 'RECEIPT' && t.receiptNumber)
+      .map((t) => {
+        const match = t.receiptNumber?.match(/\d+$/);
+        return match ? parseInt(match[0], 10) : 0;
+      });
+
+    const maxNum = receiptNumbers.length > 0 ? Math.max(...receiptNumbers) : 1059;
+    const prefix = financialSettings?.receiptPrefix || 'RCP-2026-';
+    return `${prefix}${maxNum + 1}`;
+  };
+
+  // Next voucher number
+  const getNextVoucherNumber = (): string => {
+    const voucherNumbers = transactions
+      .filter((t) => t.voucherNumber)
+      .map((t) => {
+        const match = t.voucherNumber?.match(/\d+$/);
+        return match ? parseInt(match[0], 10) : 0;
+      });
+
+    const maxNum = voucherNumbers.length > 0 ? Math.max(...voucherNumbers) : 1058;
+    const prefix = financialSettings?.voucherPrefix || 'PV-2026-';
+    return `${prefix}${maxNum + 1}`;
+  };
+
+  // Activity logger
+  const logActivity = (
+    entry: Omit<ActivityLogEntry, 'id' | 'timestamp' | 'date' | 'time'>
+  ) => {
+    const now = new Date();
+    let hours = now.getHours();
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    const currentTimeStr = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+
+    const newLog: ActivityLogEntry = {
+      id: `LOG-${Date.now().toString().slice(-4)}`,
+      timestamp: now.toISOString(),
+      date: TODAY_STR,
+      time: currentTimeStr,
+      employeeName: entry.employeeName || `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: entry.action,
+      module: entry.module,
+      refNumber: entry.refNumber,
+      description: entry.description,
+    };
+
+    setActivityLogs((prev) => [newLog, ...prev]);
+  };
+
+  // Next customer ID
+  const getNextCustomerId = (): string => {
+    const ids = customers.map((c) => {
+      const match = c.id.match(/\d+$/);
+      return match ? parseInt(match[0], 10) : 0;
+    });
+    const maxId = ids.length > 0 ? Math.max(...ids) : 10;
+    return `CUST-${String(maxId + 1).padStart(3, '0')}`;
+  };
+
+  const addCustomer = (data: Omit<Customer, 'id'>): Customer => {
+    const newId = getNextCustomerId();
+    const primarySub = data.subscriptions && data.subscriptions.length > 0 ? data.subscriptions[0] : undefined;
+    const newCustomer: Customer = {
+      ...data,
+      id: newId,
+      chitGroup: primarySub?.chitGroup || data.chitGroup,
+      ticketNumber: primarySub?.ticketNumber || data.ticketNumber,
+      monthlyInstallment: primarySub?.monthlyInstallment || data.monthlyInstallment,
+    };
+    setCustomers((prev) => [newCustomer, ...prev]);
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'CREATE',
+      module: 'Customers',
+      refNumber: newId,
+      description: `Registered subscriber ${newCustomer.name} (${newCustomer.phone}) with initial group ${newCustomer.chitGroup || '-'}`,
+    });
+    return newCustomer;
+  };
+
+  const updateCustomer = (id: string, data: Partial<Customer>) => {
+    setCustomers((prev) =>
+      prev.map((c) => {
+        if (c.id === id) {
+          const updated = { ...c, ...data };
+          if (updated.subscriptions && updated.subscriptions.length > 0) {
+            updated.chitGroup = updated.subscriptions[0].chitGroup;
+            updated.ticketNumber = updated.subscriptions[0].ticketNumber;
+            updated.monthlyInstallment = updated.subscriptions[0].monthlyInstallment;
+          }
+          return updated;
+        }
+        return c;
+      })
+    );
+    const existing = customers.find((c) => c.id === id);
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'UPDATE',
+      module: 'Customers',
+      refNumber: id,
+      description: `Updated customer master details for ${existing?.name || id}`,
+    });
+  };
+
+  const toggleCustomerStatus = (id: string) => {
+    const existing = customers.find((c) => c.id === id);
+    const nextStatus = existing?.status === 'Active' ? 'Inactive' : 'Active';
+    setCustomers((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? { ...c, status: nextStatus }
+          : c
+      )
+    );
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: nextStatus === 'Active' ? 'ACTIVATE' : 'DEACTIVATE',
+      module: 'Customers',
+      refNumber: id,
+      description: `Changed subscriber status to ${nextStatus} for ${existing?.name || id}`,
+    });
+  };
+
+  // Add Chit Group
+  const addChitGroup = (
+    groupInput: Omit<ChitGroup, 'id' | 'tickets'> & { initialTickets?: ChitTicket[] }
+  ): ChitGroup => {
+    const nextId = `GRP-${String(chitGroups.length + 1).padStart(3, '0')}`;
+    
+    // Generate empty tickets if initialTickets not provided
+    let tickets = groupInput.initialTickets;
+    if (!tickets || tickets.length === 0) {
+      tickets = Array.from({ length: groupInput.totalTickets }, (_, i) => ({
+        ticketNumber: `TK-${String(i + 1).padStart(2, '0')}`,
+        status: 'Available' as const,
+      }));
+    }
+
+    const newGroup: ChitGroup = {
+      ...groupInput,
+      id: nextId,
+      tickets,
+    };
+
+    setChitGroups((prev) => [newGroup, ...prev]);
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'CREATE',
+      module: 'Chit Groups',
+      refNumber: newGroup.groupCode,
+      description: `Registered new scheme group ${newGroup.groupCode} (Value: ₹${newGroup.chitValue.toLocaleString('en-IN')}) with ${newGroup.totalTickets} tickets`,
+    });
+    return newGroup;
+  };
+
+  // Update Chit Group
+  const updateChitGroup = (groupCode: string, data: Partial<ChitGroup>) => {
+    setChitGroups((prev) =>
+      prev.map((g) => (g.groupCode === groupCode ? { ...g, ...data } : g))
+    );
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'UPDATE',
+      module: 'Chit Groups',
+      refNumber: groupCode,
+      description: `Updated chit group parameters for ${groupCode}`,
+    });
+  };
+
+  // Assign ticket to customer
+  const assignTicket = (
+    groupCode: string,
+    ticketNumber: string,
+    customerId: string,
+    remarks?: string
+  ): boolean => {
+    const targetGroup = chitGroups.find((g) => g.groupCode === groupCode);
+    if (!targetGroup) return false;
+
+    // Check if ticket is already allocated
+    const existingTicket = targetGroup.tickets.find((t) => t.ticketNumber === ticketNumber);
+    if (existingTicket && existingTicket.status === 'Allocated') {
+      return false; // Already allocated
+    }
+
+    const customer = customers.find((c) => c.id === customerId);
+    if (!customer) return false;
+
+    const today = TODAY_STR;
+
+    // 1. Update chit group's ticket
+    setChitGroups((prev) =>
+      prev.map((g) => {
+        if (g.groupCode !== groupCode) return g;
+        const updatedTickets = g.tickets.map((t) => {
+          if (t.ticketNumber === ticketNumber) {
+            return {
+              ...t,
+              status: 'Allocated' as const,
+              customerId: customer.id,
+              customerName: customer.name,
+              customerPhone: customer.phone,
+              assignedDate: today,
+              remarks,
+            };
+          }
+          return t;
+        });
+        return { ...g, tickets: updatedTickets };
+      })
+    );
+
+    // 2. Synchronize customer subscriptions
+    setCustomers((prev) =>
+      prev.map((c) => {
+        if (c.id !== customerId) return c;
+        const existingSub = c.subscriptions?.find(
+          (s) => s.chitGroup === groupCode && s.ticketNumber === ticketNumber
+        );
+        if (existingSub) return c;
+
+        const newSub = {
+          chitGroup: groupCode,
+          ticketNumber,
+          monthlyInstallment: targetGroup.monthlySubscription,
+          status: 'Active' as const,
+        };
+
+        return {
+          ...c,
+          subscriptions: [...(c.subscriptions || []), newSub],
+          chitGroup: c.chitGroup || groupCode,
+          ticketNumber: c.ticketNumber || ticketNumber,
+          monthlyInstallment: c.monthlyInstallment || targetGroup.monthlySubscription,
+        };
+      })
+    );
+
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'UPDATE',
+      module: 'Chit Groups',
+      refNumber: `${groupCode}/${ticketNumber}`,
+      description: `Allocated ${ticketNumber} in ${groupCode} to ${customer.name} (${customer.id})`,
+    });
+
+    return true;
+  };
+
+  // Vacate ticket
+  const vacateTicket = (groupCode: string, ticketNumber: string): boolean => {
+    const targetGroup = chitGroups.find((g) => g.groupCode === groupCode);
+    if (!targetGroup) return false;
+
+    const targetTicket = targetGroup.tickets.find((t) => t.ticketNumber === ticketNumber);
+    const prevCustId = targetTicket?.customerId;
+
+    // 1. Mark ticket as available
+    setChitGroups((prev) =>
+      prev.map((g) => {
+        if (g.groupCode !== groupCode) return g;
+        const updatedTickets = g.tickets.map((t) => {
+          if (t.ticketNumber === ticketNumber) {
+            return {
+              ticketNumber: t.ticketNumber,
+              status: 'Available' as const,
+            };
+          }
+          return t;
+        });
+        return { ...g, tickets: updatedTickets };
+      })
+    );
+
+    // 2. Remove subscription from customer
+    if (prevCustId) {
+      setCustomers((prev) =>
+        prev.map((c) => {
+          if (c.id !== prevCustId) return c;
+          const remaining = (c.subscriptions || []).filter(
+            (s) => !(s.chitGroup === groupCode && s.ticketNumber === ticketNumber)
+          );
+          return {
+            ...c,
+            subscriptions: remaining,
+            chitGroup: remaining[0]?.chitGroup,
+            ticketNumber: remaining[0]?.ticketNumber,
+            monthlyInstallment: remaining[0]?.monthlyInstallment,
+          };
+        })
+      );
+    }
+
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'UPDATE',
+      module: 'Chit Groups',
+      refNumber: `${groupCode}/${ticketNumber}`,
+      description: `Vacated ticket ${ticketNumber} in group ${groupCode}`,
+    });
+
+    return true;
+  };
+
+  // Toggle ticket prized status
+  const toggleTicketPrized = (groupCode: string, ticketNumber: string) => {
+    setChitGroups((prev) =>
+      prev.map((g) => {
+        if (g.groupCode !== groupCode) return g;
+        const updatedTickets = g.tickets.map((t) => {
+          if (t.ticketNumber === ticketNumber) {
+            return { ...t, isPrized: !t.isPrized };
+          }
+          return t;
+        });
+        return { ...g, tickets: updatedTickets };
+      })
+    );
+  };
+
+  const addCategory = (categoryName: string) => {
+    const trimmed = categoryName.trim();
+    if (trimmed && !categories.includes(trimmed)) {
+      setCategories((prev) => [...prev, trimmed]);
+    }
+  };
+
+  const addBankAccount = (acc: Omit<BankAccount, 'id'>) => {
+    const newId = `BANK-${String(bankAccounts.length + 1).padStart(2, '0')}`;
+    const newAccount: BankAccount = {
+      ...acc,
+      id: newId,
+    };
+    setBankAccounts((prev) => [...prev, newAccount]);
+  };
+
+  const updateChequeStatus = (txnId: string, status: 'CLEARED' | 'PENDING' | 'BOUNCED') => {
+    setTransactions((prev) =>
+      prev.map((t) => (t.id === txnId ? { ...t, chequeStatus: status } : t))
+    );
+  };
+
+  // Employee Management
+  const addEmployee = (empInput: Omit<Employee, 'id'>): Employee => {
+    const numericIds = employees.map((e) => {
+      const match = e.id.match(/\d+$/);
+      return match ? parseInt(match[0], 10) : 0;
+    });
+    const maxNum = numericIds.length > 0 ? Math.max(...numericIds) : 6;
+    const nextId = `EMP-${String(maxNum + 1).padStart(3, '0')}`;
+    const newEmp: Employee = {
+      ...empInput,
+      id: nextId,
+    };
+    setEmployees((prev) => [newEmp, ...prev]);
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'CREATE',
+      module: 'Employees',
+      refNumber: nextId,
+      description: `Added staff member ${newEmp.name} as ${newEmp.designation} (${newEmp.role})`,
+    });
+    return newEmp;
+  };
+
+  const updateEmployee = (id: string, data: Partial<Employee>) => {
+    setEmployees((prev) =>
+      prev.map((e) => (e.id === id ? { ...e, ...data } : e))
+    );
+    const existing = employees.find((e) => e.id === id);
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'UPDATE',
+      module: 'Employees',
+      refNumber: id,
+      description: `Updated employee profile for ${existing ? existing.name : id}`,
+    });
+  };
+
+  const toggleEmployeeStatus = (id: string) => {
+    const existing = employees.find((e) => e.id === id);
+    const nextStatus = existing?.status === 'Active' ? 'Inactive' : 'Active';
+    setEmployees((prev) =>
+      prev.map((e) => (e.id === id ? { ...e, status: nextStatus } : e))
+    );
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: nextStatus === 'Active' ? 'ACTIVATE' : 'DEACTIVATE',
+      module: 'Employees',
+      refNumber: id,
+      description: `${nextStatus === 'Active' ? 'Activated' : 'Deactivated'} employee account for ${existing?.name || id}`,
+    });
+  };
+
+  const updateCompanySettings = (data: Partial<CompanySettings>) => {
+    setCompanySettings((prev) => ({ ...prev, ...data }));
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'SETTINGS_CHANGE',
+      module: 'Settings',
+      refNumber: 'COMPANY-CONFIG',
+      description: `Updated company registration / institutional profile details`,
+    });
+  };
+
+  const updateFinancialSettings = (data: Partial<FinancialSettings>) => {
+    if (data.openingCashBalance !== undefined && data.openingCashBalance !== financialSettings.openingCashBalance) {
+      setOpeningCashBalanceState(data.openingCashBalance);
+      try {
+        localStorage.setItem(OPENING_CASH_KEY, String(data.openingCashBalance));
+      } catch {
+        // ignore
+      }
+    }
+    setFinancialSettings((prev) => ({ ...prev, ...data }));
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      action: 'SETTINGS_CHANGE',
+      module: 'Settings',
+      refNumber: 'FINANCIAL-CONFIG',
+      description: `Updated fiscal parameters & print configuration settings`,
+    });
+  };
+
+  // Add Receipt
+  const addReceipt = (input: NewReceiptInput): Transaction => {
+    const nextReceiptNum = getNextReceiptNumber();
+    const nextTxnId = `TXN-2026-${Date.now().toString().slice(-4)}`;
+
+    const now = new Date();
+    let hours = now.getHours();
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    const currentTimeStr = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+
+    const defaultChequeStatus =
+      input.paymentMode === 'Cheque' ? input.chequeStatus || 'PENDING' : 'CLEARED';
+
+    const recordedByStr = input.recordedBy || `${activeEmployee.name} (${activeEmployee.designation})`;
+
+    const newTxn: Transaction = {
+      id: nextTxnId,
+      receiptNumber: nextReceiptNum,
+      date: input.date || TODAY_STR,
+      time: input.time || currentTimeStr,
+      customerName: input.customerName.trim(),
+      particulars: input.particulars.trim(),
+      chitGroup: input.chitGroup || '-',
+      ticketNumber: input.ticketNumber || '-',
+      category: input.category || 'Chit Collection',
+      paymentMode: input.paymentMode,
+      bankAccountId: input.bankAccountId || (input.paymentMode !== 'Cash' ? 'BANK-01' : undefined),
+      bankAccountName: input.bankAccountName || (input.paymentMode !== 'Cash' ? 'SBI - **** 4892' : undefined),
+      chequeStatus: defaultChequeStatus,
+      type: 'RECEIPT',
+      moneyIn: Number(input.amount),
+      moneyOut: 0,
+      recordedBy: recordedByStr,
+      refNumber: input.refNumber?.trim() || undefined,
+      remarks: input.remarks?.trim() || undefined,
+    };
+
+    setTransactions((prev) => [newTxn, ...prev]);
+
+    logActivity({
+      employeeName: recordedByStr,
+      action: 'CREATE',
+      module: 'Receipts',
+      refNumber: nextReceiptNum,
+      description: `Received ₹${newTxn.moneyIn.toLocaleString('en-IN')} ${newTxn.paymentMode} collection from ${newTxn.customerName} (${newTxn.particulars})`,
+    });
+
+    return newTxn;
+  };
+
+  // Add Payment
+  const addPayment = (input: NewPaymentInput): Transaction => {
+    const nextVoucherNum = getNextVoucherNumber();
+    const nextTxnId = `TXN-2026-${Date.now().toString().slice(-4)}`;
+
+    const now = new Date();
+    let hours = now.getHours();
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    const currentTimeStr = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+
+    const defaultChequeStatus =
+      input.paymentMode === 'Cheque' ? input.chequeStatus || 'CLEARED' : 'CLEARED';
+
+    const recordedByStr = input.recordedBy || `${activeEmployee.name} (${activeEmployee.designation})`;
+
+    const newTxn: Transaction = {
+      id: nextTxnId,
+      voucherNumber: nextVoucherNum,
+      date: input.date || TODAY_STR,
+      time: input.time || currentTimeStr,
+      customerName: input.paidTo.trim(),
+      particulars: input.particulars.trim(),
+      chitGroup: input.chitGroup || '-',
+      ticketNumber: input.ticketNumber || '-',
+      category: input.category || 'Office Expenses',
+      paymentMode: input.paymentMode,
+      bankAccountId: input.bankAccountId || (input.paymentMode !== 'Cash' ? 'BANK-01' : undefined),
+      bankAccountName: input.bankAccountName || (input.paymentMode !== 'Cash' ? 'SBI - **** 4892' : undefined),
+      chequeStatus: defaultChequeStatus,
+      type: 'PAYMENT',
+      moneyIn: 0,
+      moneyOut: Number(input.amount),
+      recordedBy: recordedByStr,
+      refNumber: input.refNumber?.trim() || undefined,
+      remarks: input.remarks?.trim() || undefined,
+    };
+
+    setTransactions((prev) => [newTxn, ...prev]);
+
+    logActivity({
+      employeeName: recordedByStr,
+      action: 'CREATE',
+      module: 'Payments',
+      refNumber: nextVoucherNum,
+      description: `Issued ₹${newTxn.moneyOut.toLocaleString('en-IN')} payment voucher to ${newTxn.customerName} for ${newTxn.particulars}`,
+    });
+
+    return newTxn;
+  };
+
+  // Add Contra Transfer (Cash Deposit, Cash Withdrawal, Bank-to-Bank)
+  const addContraTransfer = (input: ContraTransferInput): Transaction => {
+    const nextVoucherNum = `CON-${Date.now().toString().slice(-4)}`;
+    const nextTxnId = `TXN-2026-${Date.now().toString().slice(-4)}`;
+
+    const now = new Date();
+    let hours = now.getHours();
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    const currentTimeStr = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+
+    let custName = '';
+    let moneyIn = 0;
+    let moneyOut = 0;
+    let paymentMode: Transaction['paymentMode'] = 'Cash';
+
+    if (input.type === 'CONTRA_DEPOSIT') {
+      custName = `Cash Deposit &bull; ${input.bankAccountName}`;
+      moneyIn = input.amount; // Enters bank
+      moneyOut = input.amount; // Leaves vault
+      paymentMode = 'Cash';
+    } else if (input.type === 'CONTRA_WITHDRAWAL') {
+      custName = `Cash Withdrawal &bull; ${input.bankAccountName}`;
+      moneyIn = input.amount; // Enters vault
+      moneyOut = input.amount; // Leaves bank
+      paymentMode = 'Cash';
+    } else {
+      custName = `Transfer: ${input.bankAccountName} ➔ ${input.targetBankAccountName}`;
+      moneyIn = input.amount;
+      moneyOut = input.amount;
+      paymentMode = 'NEFT / RTGS';
+    }
+
+    const recordedByStr = input.recordedBy || `${activeEmployee.name} (${activeEmployee.designation})`;
+
+    const newTxn: Transaction = {
+      id: nextTxnId,
+      voucherNumber: nextVoucherNum,
+      date: input.date || TODAY_STR,
+      time: input.time || currentTimeStr,
+      customerName: custName,
+      particulars: input.particulars.trim(),
+      chitGroup: '-',
+      category: 'Internal Contra',
+      paymentMode,
+      bankAccountId: input.bankAccountId,
+      bankAccountName: input.bankAccountName,
+      targetBankAccountId: input.targetBankAccountId,
+      chequeStatus: 'CLEARED',
+      type: input.type,
+      moneyIn,
+      moneyOut,
+      recordedBy: recordedByStr,
+      refNumber: input.refNumber?.trim() || undefined,
+      remarks: input.remarks?.trim() || undefined,
+    };
+
+    setTransactions((prev) => [newTxn, ...prev]);
+
+    logActivity({
+      employeeName: recordedByStr,
+      action: 'CONTRA_TRANSFER',
+      module: 'Bank Book',
+      refNumber: nextVoucherNum,
+      description: `${newTxn.customerName} of ₹${newTxn.moneyIn.toLocaleString('en-IN')}`,
+    });
+
+    return newTxn;
+  };
+
+  const resetTransactions = () => {
+    setTransactions(MOCK_TRANSACTIONS);
+    setBankAccounts(DEFAULT_BANK_ACCOUNTS);
+    setCategories(DEFAULT_EXPENSE_CATEGORIES);
+    setCustomers(MOCK_CUSTOMERS);
+    setChitGroups(MOCK_CHIT_GROUPS_DETAILED);
+    setEmployees(MOCK_EMPLOYEES);
+    setCompanySettings(DEFAULT_COMPANY_SETTINGS);
+    setFinancialSettings(DEFAULT_FINANCIAL_SETTINGS);
+    setActivityLogs(MOCK_ACTIVITY_LOGS);
+    setActiveRoleState('Admin');
+    setOpeningCashBalanceState(BASE_OPENING_CASH);
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(BANK_ACCOUNTS_KEY);
+    localStorage.removeItem(CATEGORIES_KEY);
+    localStorage.removeItem(CUSTOMERS_KEY);
+    localStorage.removeItem(CHIT_GROUPS_KEY);
+    localStorage.removeItem(OPENING_CASH_KEY);
+    localStorage.removeItem(EMPLOYEES_KEY);
+    localStorage.removeItem(COMPANY_SETTINGS_KEY);
+    localStorage.removeItem(FINANCIAL_SETTINGS_KEY);
+    localStorage.removeItem(ACTIVITY_LOGS_KEY);
+    localStorage.removeItem(DEMO_ROLE_KEY);
+  };
+
+  // Real-time financial metrics for today
+  const todayMetrics = useMemo(() => {
+    let totalCollections = 0;
+    let cashCollections = 0;
+    let bankCollections = 0;
+    let totalReceiptsCount = 0;
+
+    let totalPayments = 0;
+    let cashPayments = 0;
+    let bankPayments = 0;
+    let totalPaymentsCount = 0;
+
+    let cashDeposits = 0;
+    let cashWithdrawals = 0;
+
+    let totalBankReceipts = 0;
+    let totalBankPayments = 0;
+
+    transactions.forEach((txn) => {
+      const isCleared = txn.chequeStatus !== 'PENDING' && txn.chequeStatus !== 'BOUNCED';
+
+      if (txn.date === TODAY_STR) {
+        if (txn.type === 'RECEIPT') {
+          totalCollections += txn.moneyIn;
+          totalReceiptsCount++;
+          if (txn.paymentMode === 'Cash') {
+            cashCollections += txn.moneyIn;
+          } else if (isCleared) {
+            bankCollections += txn.moneyIn;
+            totalBankReceipts += txn.moneyIn;
+          }
+        } else if (txn.type === 'PAYMENT') {
+          totalPayments += txn.moneyOut;
+          totalPaymentsCount++;
+          if (txn.paymentMode === 'Cash') {
+            cashPayments += txn.moneyOut;
+          } else if (isCleared) {
+            bankPayments += txn.moneyOut;
+            totalBankPayments += txn.moneyOut;
+          }
+        } else if (txn.type === 'CONTRA_DEPOSIT') {
+          cashDeposits += txn.moneyOut; // Leaves cash, enters bank
+          totalBankReceipts += txn.moneyIn;
+        } else if (txn.type === 'CONTRA_WITHDRAWAL') {
+          cashWithdrawals += txn.moneyIn; // Leaves bank, enters cash
+          totalBankPayments += txn.moneyOut;
+        }
+      }
+    });
+
+    const openingCash = openingCashBalance;
+    // Cash in Hand: + Cash Receipts - Cash Payments - Cash Deposited into Bank + Cash Withdrawn from Bank
+    const currentCashInHand =
+      openingCash + cashCollections - cashPayments - cashDeposits + cashWithdrawals;
+
+    const openingBankBalance = bankAccounts.reduce((sum, b) => sum + b.openingBalance, 0);
+    // Bank Balance: + Cleared Bank Receipts - Cleared Bank Payments + Cash Deposited - Cash Withdrawn
+    const currentBankBalance =
+      openingBankBalance + totalBankReceipts - totalBankPayments;
+
+    return {
+      totalCollections,
+      cashCollections,
+      bankCollections,
+      totalReceiptsCount,
+      totalPayments,
+      cashPayments,
+      bankPayments,
+      totalPaymentsCount,
+      openingCash,
+      currentCashInHand,
+      openingBankBalance,
+      currentBankBalance,
+      totalBankReceipts,
+      totalBankPayments,
+    };
+  }, [transactions, openingCashBalance, bankAccounts]);
+
+  return (
+    <AccountingContext.Provider
+      value={{
+        transactions,
+        categories,
+        bankAccounts,
+        customers,
+        chitGroups,
+        employees,
+        companySettings,
+        financialSettings,
+        activityLogs,
+        activeRole,
+        setActiveRole,
+        activeEmployee,
+        setActiveEmployee,
+        isAuthenticated,
+        login,
+        logout,
+        openingCashBalance,
+        setOpeningCashBalance,
+        addReceipt,
+        addPayment,
+        addContraTransfer,
+        addBankAccount,
+        updateChequeStatus,
+        addCategory,
+        addCustomer,
+        updateCustomer,
+        toggleCustomerStatus,
+        getNextCustomerId,
+        addChitGroup,
+        updateChitGroup,
+        assignTicket,
+        vacateTicket,
+        toggleTicketPrized,
+        addEmployee,
+        updateEmployee,
+        toggleEmployeeStatus,
+        updateCompanySettings,
+        updateFinancialSettings,
+        logActivity,
+        resetTransactions,
+        getNextReceiptNumber,
+        getNextVoucherNumber,
+        todayMetrics,
+      }}
+    >
+      {children}
+    </AccountingContext.Provider>
+  );
+};
+
+export const useAccounting = (): AccountingContextType => {
+  const context = useContext(AccountingContext);
+  if (!context) {
+    throw new Error('useAccounting must be used within an AccountingProvider');
+  }
+  return context;
+};

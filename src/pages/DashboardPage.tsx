@@ -1,0 +1,748 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Wallet,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Building2,
+  Calendar,
+  Clock,
+  Search,
+  Plus,
+  BookOpen,
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
+import { useAccounting } from '@/context/AccountingContext';
+import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+
+type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
+type TxnTypeFilter = 'ALL' | 'IN' | 'OUT' | 'CASH' | 'BANK';
+
+export const DashboardPage: React.FC = () => {
+  const { transactions, openingCashBalance, bankAccounts } = useAccounting();
+
+  // 1. Header: Live clock and date state
+  const [currentDateTime, setCurrentDateTime] = useState(new Date());
+  const [dateFilter, setDateFilter] = useState<DateFilterType>('TODAY');
+  
+  // 4 & 5. Filters, Search and Pagination State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState<TxnTypeFilter>('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Live real-time clock update (DD/MM/YYYY and 12-hour hh:mm:ss A)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentDateTime(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formattedLiveClock = useMemo(() => {
+    const day = String(currentDateTime.getDate()).padStart(2, '0');
+    const month = String(currentDateTime.getMonth() + 1).padStart(2, '0');
+    const year = currentDateTime.getFullYear();
+    const datePart = `${day}/${month}/${year}`;
+
+    let hours = currentDateTime.getHours();
+    const minutes = String(currentDateTime.getMinutes()).padStart(2, '0');
+    const seconds = String(currentDateTime.getSeconds()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    const timePart = `${String(hours).padStart(2, '0')}:${minutes}:${seconds} ${ampm}`;
+
+    return { datePart, timePart };
+  }, [currentDateTime]);
+
+  // Filter transactions by selected date range
+  const dateFilteredTransactions = useMemo(() => {
+    return transactions.filter((txn) => {
+      if (dateFilter === 'TODAY') {
+        return txn.date === '2026-11-25';
+      }
+      if (dateFilter === 'YESTERDAY') {
+        return txn.date === '2026-11-24';
+      }
+      if (dateFilter === 'WEEK') {
+        // Last 7 days in our mock dataset (from 2026-11-20 to 2026-11-26)
+        return txn.date >= '2026-11-20';
+      }
+      return true; // ALL
+    });
+  }, [transactions, dateFilter]);
+
+  // 2. Financial Summary Cards Calculations (Consistent Financial Math)
+  const financialSummary = useMemo(() => {
+    const openingCash = openingCashBalance;
+    const baseOpeningBank = bankAccounts.reduce((sum, b) => sum + b.openingBalance, 0);
+    
+    let totalCollections = 0;
+    let totalPayments = 0;
+    let cashCollections = 0;
+    let cashPayments = 0;
+    let receiptCount = 0;
+    let paymentCount = 0;
+
+    let cashDeposits = 0;
+    let cashWithdrawals = 0;
+    let totalBankReceipts = 0;
+    let totalBankPayments = 0;
+
+    dateFilteredTransactions.forEach((txn) => {
+      const isCleared = txn.chequeStatus !== 'PENDING' && txn.chequeStatus !== 'BOUNCED';
+
+      if (txn.type === 'RECEIPT') {
+        totalCollections += txn.moneyIn;
+        receiptCount++;
+        if (txn.paymentMode === 'Cash') {
+          cashCollections += txn.moneyIn;
+        } else if (isCleared) {
+          totalBankReceipts += txn.moneyIn;
+        }
+      } else if (txn.type === 'PAYMENT') {
+        totalPayments += txn.moneyOut;
+        paymentCount++;
+        if (txn.paymentMode === 'Cash') {
+          cashPayments += txn.moneyOut;
+        } else if (isCleared) {
+          totalBankPayments += txn.moneyOut;
+        }
+      } else if (txn.type === 'CONTRA_DEPOSIT') {
+        cashDeposits += txn.moneyOut; // Leaves vault, enters bank
+        totalBankReceipts += txn.moneyIn;
+      } else if (txn.type === 'CONTRA_WITHDRAWAL') {
+        cashWithdrawals += txn.moneyIn; // Leaves bank, enters vault
+        totalBankPayments += txn.moneyOut;
+      }
+    });
+
+    // Cash in Hand = Opening Cash + Cash Receipts - Cash Payments - Cash Deposited + Cash Withdrawn
+    const currentCashInHand = openingCash + cashCollections - cashPayments - cashDeposits + cashWithdrawals;
+
+    // Bank Balance = Opening Bank + Cleared Bank Receipts - Cleared Bank Payments
+    const currentBankBalance = baseOpeningBank + totalBankReceipts - totalBankPayments;
+
+    // Combined Total Balance = Cash In Hand + Bank Balance
+    const combinedBalance = currentCashInHand + currentBankBalance;
+
+    return {
+      openingCash,
+      totalCollections,
+      totalPayments,
+      currentCashInHand,
+      bankBalance: currentBankBalance,
+      combinedBalance,
+      receiptCount,
+      paymentCount,
+      cashCollections,
+      cashPayments,
+    };
+  }, [dateFilteredTransactions, openingCashBalance, bankAccounts]);
+
+  // Filter by Search Query & Transaction Type
+  const filteredTransactions = useMemo(() => {
+    return dateFilteredTransactions.filter((txn) => {
+      // Type Filter
+      if (typeFilter === 'IN' && txn.type !== 'RECEIPT') return false;
+      if (typeFilter === 'OUT' && txn.type !== 'PAYMENT') return false;
+      if (typeFilter === 'CASH' && txn.paymentMode !== 'Cash') return false;
+      if (typeFilter === 'BANK' && txn.paymentMode === 'Cash') return false;
+
+      // Search Query
+      if (searchQuery.trim() !== '') {
+        const query = searchQuery.toLowerCase().trim();
+        const matchesId = txn.id.toLowerCase().includes(query);
+        const matchesName = txn.customerName.toLowerCase().includes(query);
+        const matchesParticulars = txn.particulars.toLowerCase().includes(query);
+        const matchesGroup = txn.chitGroup.toLowerCase().includes(query);
+        const matchesStaff = txn.recordedBy.toLowerCase().includes(query);
+        const matchesMode = txn.paymentMode.toLowerCase().includes(query);
+
+        return (
+          matchesId ||
+          matchesName ||
+          matchesParticulars ||
+          matchesGroup ||
+          matchesStaff ||
+          matchesMode
+        );
+      }
+
+      return true;
+    });
+  }, [dateFilteredTransactions, typeFilter, searchQuery]);
+
+  // Pagination Logic
+  const totalEntries = filteredTransactions.length;
+  const totalPages = Math.ceil(totalEntries / itemsPerPage) || 1;
+
+  const paginatedTransactions = useMemo(() => {
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filteredTransactions.slice(startIndex, startIndex + itemsPerPage);
+  }, [filteredTransactions, currentPage, itemsPerPage]);
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [dateFilter, typeFilter, searchQuery, itemsPerPage]);
+
+  return (
+    <div className="space-y-5">
+      {/* 1. Header: Title, Live Date/Time, and Date Filter */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border-2 border-slate-300 bg-white p-5 sm:p-6 shadow-xs">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 font-sans">
+              Financial Accounting Dashboard
+            </h1>
+            <span className="hidden md:inline-flex items-center rounded-full border border-blue-300 bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
+              FY 2026-27
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500 font-medium">
+            Siva Kaveri Chits &bull; Main Office Cash & Bank Counter Ledger
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Live Date and Time Display */}
+          <div className="flex items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-3.5 py-1.5 text-xs text-slate-800 font-mono shadow-xs">
+            <div className="flex items-center gap-1.5 font-bold text-slate-800">
+              <Calendar className="h-3.5 w-3.5 text-blue-700" />
+              <span>{formattedLiveClock.datePart}</span>
+            </div>
+            <span className="text-slate-400">|</span>
+            <div className="flex items-center gap-1.5 font-medium text-slate-600">
+              <Clock className="h-3.5 w-3.5 text-slate-500" />
+              <span>{formattedLiveClock.timePart}</span>
+            </div>
+          </div>
+
+          {/* Date Range Selector */}
+          <div className="flex items-center rounded-full border border-slate-300 bg-slate-100 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setDateFilter('TODAY')}
+              className={`rounded-full px-3 py-1 text-xs transition-all ${
+                dateFilter === 'TODAY'
+                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Today (25/11)
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter('YESTERDAY')}
+              className={`rounded-full px-3 py-1 text-xs transition-all ${
+                dateFilter === 'YESTERDAY'
+                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Yesterday (24/11)
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter('WEEK')}
+              className={`rounded-full px-3 py-1 text-xs transition-all ${
+                dateFilter === 'WEEK'
+                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              This Week
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateFilter('ALL')}
+              className={`rounded-full px-3 py-1 text-xs transition-all ${
+                dateFilter === 'ALL'
+                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              All Records
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. Financial Summary Cards (5 Distinguishable Colored Cards) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {/* Card 1: Opening Cash Balance - Blue Theme */}
+        <div className="rounded-2xl border-2 border-blue-400 bg-gradient-to-br from-blue-50 via-sky-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-blue-500 transition-all duration-300">
+          <div className="flex items-center justify-between text-blue-950">
+            <span className="text-[11px] font-bold uppercase tracking-wider">
+              Opening Cash
+            </span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs">
+              <Wallet className="h-4 w-4 stroke-[2.5]" />
+            </div>
+          </div>
+          <div className="mt-2 text-xl font-black text-blue-900 font-mono tracking-tight">
+            {formatIndianCurrency(financialSummary.openingCash)}
+          </div>
+          <p className="mt-1 text-[11px] text-blue-800 font-medium">
+            Vault brought forward
+          </p>
+        </div>
+
+        {/* Card 2: Today's Collections - Emerald Theme */}
+        <div className="rounded-2xl border-2 border-emerald-400 bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all duration-300">
+          <div className="flex items-center justify-between text-emerald-950">
+            <span className="text-[11px] font-bold uppercase tracking-wider">
+              {dateFilter === 'TODAY' ? "Today's Collections" : 'Period Collections'}
+            </span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xs">
+              <ArrowDownLeft className="h-4 w-4 stroke-[2.5]" />
+            </div>
+          </div>
+          <div className="mt-2 text-xl font-black text-emerald-700 font-mono tracking-tight">
+            + {formatIndianCurrency(financialSummary.totalCollections)}
+          </div>
+          <div className="mt-1 flex items-center justify-between text-[11px]">
+            <span className="rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 font-bold text-[10px]">{financialSummary.receiptCount} Vouchers</span>
+            <span className="font-mono text-emerald-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashCollections, false)}</span>
+          </div>
+        </div>
+
+        {/* Card 3: Today's Payments - Rose Theme */}
+        <div className="rounded-2xl border-2 border-rose-400 bg-gradient-to-br from-rose-50 via-red-50/40 to-white p-5 shadow-sm hover:shadow-md hover:border-rose-500 transition-all duration-300">
+          <div className="flex items-center justify-between text-rose-950">
+            <span className="text-[11px] font-bold uppercase tracking-wider">
+              {dateFilter === 'TODAY' ? "Today's Payments" : 'Period Payments'}
+            </span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-xs">
+              <ArrowUpRight className="h-4 w-4 stroke-[2.5]" />
+            </div>
+          </div>
+          <div className="mt-2 text-xl font-black text-rose-700 font-mono tracking-tight">
+            - {formatIndianCurrency(financialSummary.totalPayments)}
+          </div>
+          <div className="mt-1 flex items-center justify-between text-[11px]">
+            <span className="rounded-full bg-rose-100 text-rose-900 border border-rose-300 px-2 py-0.5 font-bold text-[10px]">{financialSummary.paymentCount} Vouchers</span>
+            <span className="font-mono text-rose-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashPayments, false)}</span>
+          </div>
+        </div>
+
+        {/* Card 4: Current Cash in Hand - Amber Theme */}
+        <div className="rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-orange-50/40 to-white p-5 shadow-sm hover:shadow-md hover:border-amber-500 transition-all duration-300">
+          <div className="flex items-center justify-between text-amber-950">
+            <span className="text-[11px] font-bold uppercase tracking-wider">
+              Current Cash in Hand
+            </span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-xs">
+              <ShieldCheck className="h-4 w-4 stroke-[2.5]" />
+            </div>
+          </div>
+          <div className="mt-2 text-xl font-black text-amber-900 font-mono tracking-tight">
+            {formatIndianCurrency(financialSummary.currentCashInHand)}
+          </div>
+          <p className="mt-1 text-[11px] text-amber-800 font-medium">
+            Physical Vault & Counter
+          </p>
+        </div>
+
+        {/* Card 5: Bank Balance - Indigo Theme */}
+        <div className="rounded-2xl border-2 border-indigo-400 bg-gradient-to-br from-indigo-50 via-blue-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-indigo-500 transition-all duration-300">
+          <div className="flex items-center justify-between text-indigo-950">
+            <span className="text-[11px] font-bold uppercase tracking-wider">
+              Bank Balance
+            </span>
+            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xs">
+              <Building2 className="h-4 w-4 stroke-[2.5]" />
+            </div>
+          </div>
+          <div className="mt-2 text-xl font-black text-indigo-900 font-mono tracking-tight">
+            {formatIndianCurrency(financialSummary.bankBalance)}
+          </div>
+          <p className="mt-1 text-[11px] text-slate-500 flex items-center justify-between">
+            <span className="rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300 px-2 py-0.5 font-bold text-[10px]">{bankAccounts.length} A/Cs</span>
+            <span className="font-bold text-slate-700 text-[10px]">Total: {formatIndianCurrency(financialSummary.combinedBalance)}</span>
+          </p>
+        </div>
+      </div>
+
+      {/* 3. Prominent Quick-Action Buttons */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-slate-300 bg-white p-4 sm:p-5 shadow-xs">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+            Accounting Actions:
+          </span>
+          <span className="text-xs text-slate-400 hidden sm:inline">&bull;</span>
+          <span className="text-xs text-slate-600 hidden sm:inline">
+            Direct ledger posting & daily books
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* New Receipt Button */}
+          <Link
+            to="/receipts"
+            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span>+ New Receipt</span>
+          </Link>
+
+          {/* New Payment Button */}
+          <Link
+            to="/payments"
+            className="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-600 transition-colors"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" />
+            <span>- New Payment</span>
+          </Link>
+
+          {/* View Day Book Button */}
+          <Link
+            to="/day-book"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-700 transition-colors"
+          >
+            <BookOpen className="h-4 w-4" />
+            <span>View Day Book</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* 4. Recent Transactions Table Section */}
+      <div className="rounded-2xl border-2 border-slate-300 bg-white shadow-sm overflow-hidden">
+        {/* Table Controls: Search & Transaction Filters */}
+        <div className="border-b-2 border-slate-200 bg-slate-100/90 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          {/* Search Box */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by customer, particulars, Txn ID, chit group, or staff..."
+              className="w-full rounded-full border border-slate-200 bg-white py-1.5 pl-9 pr-8 text-xs text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600"
+              >
+                &times;
+              </button>
+            )}
+          </div>
+
+          {/* Type Filters & Items Per Page */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center rounded-full border border-slate-200/80 bg-slate-100/80 p-1 text-xs">
+              <span className="px-2.5 text-[11px] font-semibold text-slate-400 flex items-center gap-1">
+                <Filter className="h-3 w-3" />
+                Type:
+              </span>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('ALL')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                  typeFilter === 'ALL'
+                    ? 'bg-slate-900 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('IN')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                  typeFilter === 'IN'
+                    ? 'bg-emerald-700 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Money In
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('OUT')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                  typeFilter === 'OUT'
+                    ? 'bg-rose-700 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Money Out
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('CASH')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                  typeFilter === 'CASH'
+                    ? 'bg-blue-700 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Cash Only
+              </button>
+              <button
+                type="button"
+                onClick={() => setTypeFilter('BANK')}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                  typeFilter === 'BANK'
+                    ? 'bg-indigo-700 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Bank/UPI
+              </button>
+            </div>
+
+            {/* Reset Filters Button */}
+            {(searchQuery || typeFilter !== 'ALL' || dateFilter !== 'TODAY') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setTypeFilter('ALL');
+                  setDateFilter('TODAY');
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 shadow-2xs transition-colors"
+                title="Reset all filters"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset
+              </button>
+            )}
+
+            {/* Per Page Selector */}
+            <div className="flex items-center gap-1 text-xs text-slate-600">
+              <select
+                value={itemsPerPage}
+                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                aria-label="Rows per page"
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 focus:border-blue-500 focus:outline-none shadow-2xs"
+              >
+                <option value={10}>10 rows</option>
+                <option value={20}>20 rows</option>
+                <option value={50}>50 rows</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Dense Accounting Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b-2 border-slate-300 bg-slate-200/90 text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                <th className="py-3 px-3.5 border-r border-slate-300 w-32">Transaction ID</th>
+                <th className="py-3 px-3.5 border-r border-slate-300 w-24">Date</th>
+                <th className="py-3 px-3.5 border-r border-slate-300 w-24">Time</th>
+                <th className="py-3 px-3.5 border-r border-slate-300">Customer Name / Particulars</th>
+                <th className="py-3 px-3.5 border-r border-slate-300 w-28">Chit Group</th>
+                <th className="py-3 px-3.5 border-r border-slate-300 w-28 text-center">Payment Mode</th>
+                <th className="py-3 px-3.5 border-r border-slate-300 w-32 text-right">Money In (₹)</th>
+                <th className="py-3 px-3.5 border-r border-slate-300 w-32 text-right">Money Out (₹)</th>
+                <th className="py-3 px-3.5 w-36">Recorded By</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 font-sans">
+              {paginatedTransactions.length > 0 ? (
+                paginatedTransactions.map((txn) => {
+                  const isMoneyIn = txn.type === 'RECEIPT';
+                  return (
+                    <tr
+                      key={txn.id}
+                      className="even:bg-slate-50/70 odd:bg-white hover:bg-blue-50/70 transition-colors cursor-default"
+                    >
+                      {/* Transaction ID */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 font-mono font-bold text-slate-900 text-[11px]">
+                        {txn.id}
+                      </td>
+
+                      {/* Date (DD/MM/YYYY) */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 font-mono font-medium text-slate-800 text-[11px] whitespace-nowrap">
+                        {formatDateToIndian(txn.date)}
+                      </td>
+
+                      {/* Time (12-hour AM/PM) */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 font-mono text-slate-500 text-[11px] whitespace-nowrap">
+                        {txn.time}
+                      </td>
+
+                      {/* Customer Name & Particulars */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200">
+                        <div className="font-bold text-slate-900 leading-tight">
+                          {txn.customerName}
+                        </div>
+                        <div className="text-[11px] text-slate-600 truncate max-w-md font-medium">
+                          {txn.particulars}
+                        </div>
+                      </td>
+
+                      {/* Chit Group */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 whitespace-nowrap">
+                        {txn.chitGroup !== '-' ? (
+                          <span className="inline-block rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-mono font-bold text-blue-900">
+                            {txn.chitGroup}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 font-mono text-xs">-</span>
+                        )}
+                      </td>
+
+                      {/* Payment Mode */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            txn.paymentMode === 'Cash'
+                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                              : txn.paymentMode.includes('UPI')
+                              ? 'bg-sky-100 text-sky-900 border border-sky-300'
+                              : txn.paymentMode.includes('NEFT')
+                              ? 'bg-indigo-100 text-indigo-900 border border-indigo-300'
+                              : 'bg-purple-100 text-purple-900 border border-purple-300'
+                          }`}
+                        >
+                          {txn.paymentMode}
+                        </span>
+                      </td>
+
+                      {/* Money In (Green) */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 text-right font-mono font-bold whitespace-nowrap">
+                        {isMoneyIn ? (
+                          <span className="text-emerald-700">
+                            + {formatIndianCurrency(txn.moneyIn)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300 font-normal">-</span>
+                        )}
+                      </td>
+
+                      {/* Money Out (Red) */}
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 text-right font-mono font-bold whitespace-nowrap">
+                        {!isMoneyIn ? (
+                          <span className="text-rose-700">
+                            - {formatIndianCurrency(txn.moneyOut)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300 font-normal">-</span>
+                        )}
+                      </td>
+
+                      {/* Recorded By */}
+                      <td className="py-2.5 px-3.5 text-slate-700 text-[11px] whitespace-nowrap font-medium">
+                        {txn.recordedBy}
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-slate-500">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No matching transactions found
+                    </p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Try adjusting the search query, transaction type filter, or date range.
+                    </p>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+            {/* Table Footer with Totals for Current Page View */}
+            {paginatedTransactions.length > 0 && (
+              <tfoot>
+                <tr className="border-t-2 border-slate-300 bg-slate-200/90 font-bold text-slate-900">
+                  <td colSpan={6} className="py-2.5 px-3.5 text-right uppercase text-[11px] tracking-wider border-r border-slate-300">
+                    Page View Subtotal:
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right font-mono text-emerald-800 border-r border-slate-300 whitespace-nowrap">
+                    + {formatIndianCurrency(
+                      paginatedTransactions.reduce((acc, t) => acc + t.moneyIn, 0)
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right font-mono text-rose-800 border-r border-slate-300 whitespace-nowrap">
+                    - {formatIndianCurrency(
+                      paginatedTransactions.reduce((acc, t) => acc + t.moneyOut, 0)
+                    )}
+                  </td>
+                  <td className="py-2.5 px-3.5 text-[11px] text-slate-600 font-semibold">
+                    {paginatedTransactions.length} of {totalEntries} records
+                  </td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+
+        {/* 5. Pagination Controls */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-600">
+          <div>
+            Showing{' '}
+            <span className="font-bold text-slate-900">
+              {totalEntries > 0 ? (currentPage - 1) * itemsPerPage + 1 : 0}
+            </span>{' '}
+            to{' '}
+            <span className="font-bold text-slate-900">
+              {Math.min(currentPage * itemsPerPage, totalEntries)}
+            </span>{' '}
+            of <span className="font-bold text-slate-900">{totalEntries}</span> transactions
+            {dateFilter !== 'ALL' && (
+              <span className="text-slate-400 ml-1">({dateFilter.toLowerCase()} filter active)</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+              className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                currentPage <= 1
+                  ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-2xs'
+              }`}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span>Previous</span>
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+              <button
+                key={pageNum}
+                type="button"
+                onClick={() => setCurrentPage(pageNum)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
+                  currentPage === pageNum
+                    ? 'bg-blue-600 text-white shadow-2xs font-bold'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-2xs'
+                }`}
+              >
+                {pageNum}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+              className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                currentPage >= totalPages
+                  ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shadow-2xs'
+              }`}
+            >
+              <span>Next</span>
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

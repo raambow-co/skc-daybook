@@ -1,0 +1,428 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Plus, AlertCircle, Printer, Save, AlertTriangle } from 'lucide-react';
+import { useAccounting } from '@/context/AccountingContext';
+import { Transaction } from '@/data/mockAccountingData';
+import { formatIndianCurrency } from '@/utils/formatters';
+
+interface NewPaymentModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSaved: (savedTxn: Transaction, shouldPrint: boolean) => void;
+}
+
+export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
+  isOpen,
+  onClose,
+  onSaved,
+}) => {
+  const { getNextVoucherNumber, addPayment, categories, addCategory, todayMetrics, activeEmployee } = useAccounting();
+
+  // Form Fields
+  const [voucherNumber, setVoucherNumber] = useState('');
+  const [date, setDate] = useState('2026-11-25');
+  const [time, setTime] = useState('');
+  const [paidTo, setPaidTo] = useState('');
+  const [category, setCategory] = useState('Office Expenses');
+  const [particulars, setParticulars] = useState('');
+  const [amount, setAmount] = useState<string>('');
+  const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI / GPay' | 'NEFT / RTGS' | 'Cheque'>('Cash');
+  const [refNumber, setRefNumber] = useState('');
+  const [remarks, setRemarks] = useState('');
+  const [recordedBy, setRecordedBy] = useState(`${activeEmployee.name} (${activeEmployee.designation})`);
+
+  // Custom Category State
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+
+  // Validation errors
+  const [errors, setErrors] = useState<{ [key: string]: string }>({});
+
+  const paidToInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setVoucherNumber(getNextVoucherNumber());
+      setDate('2026-11-25');
+
+      const now = new Date();
+      let hours = now.getHours();
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12;
+      hours = hours ? hours : 12;
+      setTime(`${String(hours).padStart(2, '0')}:${minutes} ${ampm}`);
+
+      setPaidTo('');
+      setCategory('Office Expenses');
+      setParticulars('');
+      setAmount('');
+      setPaymentMode('Cash');
+      setRefNumber('');
+      setRemarks('');
+      setRecordedBy(`${activeEmployee.name} (${activeEmployee.designation})`);
+      setIsAddingCategory(false);
+      setNewCategoryName('');
+      setErrors({});
+
+      setTimeout(() => {
+        paidToInputRef.current?.focus();
+      }, 100);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleAddNewCategory = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newCategoryName.trim()) {
+      addCategory(newCategoryName.trim());
+      setCategory(newCategoryName.trim());
+      setNewCategoryName('');
+      setIsAddingCategory(false);
+    }
+  };
+
+  const validate = (): boolean => {
+    const errs: { [key: string]: string } = {};
+
+    if (!paidTo.trim()) {
+      errs.paidTo = 'Recipient / Payee name is required';
+    }
+
+    const numAmount = parseFloat(amount);
+    if (!amount || isNaN(numAmount)) {
+      errs.amount = 'Please enter a valid payment amount';
+    } else if (numAmount <= 0) {
+      errs.amount = 'Amount must be greater than ₹ 0 (positive value)';
+    } else if (paymentMode === 'Cash' && numAmount > todayMetrics.currentCashInHand) {
+      // Cash payment cannot exceed available cash in hand
+      errs.amount = `Cash payment of ${formatIndianCurrency(numAmount)} exceeds available Cash in Hand (${formatIndianCurrency(todayMetrics.currentCashInHand)}). Please use Bank/UPI or adjust amount.`;
+    }
+
+    if (!particulars.trim()) {
+      errs.particulars = 'Expense description / particulars required';
+    }
+
+    if (paymentMode !== 'Cash' && !refNumber.trim()) {
+      errs.refNumber = 'Reference / UTR / Cheque # is required for non-cash disbursements';
+    }
+
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleSubmit = (printAfterSave: boolean) => {
+    if (!validate()) return;
+
+    const savedTxn = addPayment({
+      paidTo: paidTo.trim(),
+      category,
+      particulars: particulars.trim(),
+      paymentMode,
+      amount: parseFloat(amount),
+      recordedBy,
+      refNumber: refNumber.trim() || undefined,
+      remarks: remarks.trim() || undefined,
+      date,
+      time,
+    });
+
+    onSaved(savedTxn, printAfterSave);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+      <div className="relative w-full max-w-2xl rounded-3xl border border-slate-200/80 bg-white shadow-2xl overflow-hidden my-6">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-600 text-white font-bold text-xs">
+              -
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                New Payment Voucher (Disbursement)
+              </h2>
+              <span className="text-[11px] font-mono text-slate-500">
+                Voucher No: <span className="font-bold text-rose-700">{voucherNumber}</span>
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-full p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors"
+            title="Close"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Current Cash Balance Notice Banner */}
+        <div className="bg-slate-100 px-5 py-2 border-b border-slate-200 flex items-center justify-between text-xs">
+          <span className="text-slate-600 font-medium">Available Cash in Hand (Counter Vault):</span>
+          <span className="font-mono font-bold text-blue-900">
+            {formatIndianCurrency(todayMetrics.currentCashInHand)}
+          </span>
+        </div>
+
+        {/* Form Body */}
+        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+          {/* Top Row: Date, Time, Authorized Staff */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Voucher Date</label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Time</label>
+              <input
+                type="text"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Disbursed By</label>
+              <select
+                value={recordedBy}
+                onChange={(e) => setRecordedBy(e.target.value)}
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800"
+              >
+                <option value="S. Murthy (Cashier)">S. Murthy (Cashier)</option>
+                <option value="R. Narayana (Admin)">R. Narayana (Admin)</option>
+                <option value="P. Suresh (Agent)">P. Suresh (Agent)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Paid To (Person or Company) */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Paid To (Person, Vendor or Company Name) <span className="text-rose-600">*</span>
+            </label>
+            <input
+              ref={paidToInputRef}
+              type="text"
+              value={paidTo}
+              onChange={(e) => setPaidTo(e.target.value)}
+              placeholder="e.g. Visakha Electricals, Landlord, Sri Balaji Printers, Staff Salary"
+              className={`w-full rounded border px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none ${
+                errors.paidTo
+                  ? 'border-rose-400 bg-rose-50'
+                  : 'border-slate-300 bg-white focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
+              }`}
+            />
+            {errors.paidTo && (
+              <p className="mt-1 text-[11px] text-rose-600 flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                {errors.paidTo}
+              </p>
+            )}
+          </div>
+
+          {/* Expense Category & Custom Category Creation */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-bold text-slate-700">
+                Expense Category <span className="text-rose-600">*</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsAddingCategory(!isAddingCategory)}
+                className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1"
+              >
+                <Plus className="h-3 w-3" />
+                <span>{isAddingCategory ? 'Cancel Custom Category' : '+ Add Custom Category'}</span>
+              </button>
+            </div>
+
+            {isAddingCategory ? (
+              <div className="flex items-center gap-2 mb-2 p-2 rounded-lg bg-blue-50 border border-blue-200">
+                <input
+                  type="text"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="Enter new category name (e.g. Audit Fees, Courier)"
+                  className="flex-1 rounded border border-blue-300 bg-white px-2.5 py-1 text-xs text-slate-800"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddNewCategory}
+                  className="rounded bg-blue-700 px-3 py-1 text-xs font-bold text-white hover:bg-blue-800"
+                >
+                  Add
+                </button>
+              </div>
+            ) : null}
+
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 font-medium focus:border-rose-600 focus:outline-none"
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Description / Particulars */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Description / Particulars <span className="text-rose-600">*</span>
+            </label>
+            <input
+              type="text"
+              value={particulars}
+              onChange={(e) => setParticulars(e.target.value)}
+              placeholder="e.g. Office lighting repair, November office rent, Tea & snacks bill"
+              className={`w-full rounded border px-3 py-1.5 text-xs text-slate-900 focus:outline-none ${
+                errors.particulars
+                  ? 'border-rose-400 bg-rose-50'
+                  : 'border-slate-300 bg-white focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
+              }`}
+            />
+            {errors.particulars && (
+              <p className="mt-1 text-[11px] text-rose-600 flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                {errors.particulars}
+              </p>
+            )}
+          </div>
+
+          {/* Amount & Payment Mode Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-rose-50/50 p-3 rounded-lg border border-rose-200">
+            <div>
+              <label className="block text-xs font-bold text-rose-900 mb-1">
+                Disbursement Amount (₹) <span className="text-rose-600">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-rose-800">
+                  ₹
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  step="any"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0.00"
+                  className={`w-full rounded border py-2 pl-7 pr-3 text-sm font-bold font-mono text-rose-950 focus:outline-none ${
+                    errors.amount
+                      ? 'border-rose-400 bg-rose-50'
+                      : 'border-rose-300 bg-white focus:border-rose-600 focus:ring-1 focus:ring-rose-600'
+                  }`}
+                />
+              </div>
+              {errors.amount && (
+                <div className="mt-1.5 p-2 rounded bg-rose-100 border border-rose-300 text-[11px] text-rose-800 flex items-start gap-1.5">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{errors.amount}</span>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">
+                Disbursement Mode <span className="text-rose-600">*</span>
+              </label>
+              <select
+                value={paymentMode}
+                onChange={(e) => setPaymentMode(e.target.value as any)}
+                className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 focus:border-rose-600 focus:outline-none"
+              >
+                <option value="Cash">Cash Counter (Physical Vault)</option>
+                <option value="UPI / GPay">UPI / GPay / Net Banking</option>
+                <option value="NEFT / RTGS">Bank Transfer (NEFT/RTGS)</option>
+                <option value="Cheque">Company Cheque Issue</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Conditional Transaction Reference Number */}
+          {paymentMode !== 'Cash' && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Cheque Number / UTR / Reference ID <span className="text-rose-600">*</span>
+              </label>
+              <input
+                type="text"
+                value={refNumber}
+                onChange={(e) => setRefNumber(e.target.value)}
+                placeholder={
+                  paymentMode === 'Cheque'
+                    ? 'Cheque # & Drawn On (e.g. CHQ-481902 SBI Current A/c)'
+                    : 'Bank UTR / UPI Transaction Reference (e.g. UTR-SBIN0048291)'
+                }
+                className={`w-full rounded border px-3 py-1.5 text-xs font-mono text-slate-800 focus:outline-none ${
+                  errors.refNumber
+                    ? 'border-rose-400 bg-rose-50/50'
+                    : 'border-slate-300 bg-white focus:border-rose-600'
+                }`}
+              />
+              {errors.refNumber && (
+                <p className="mt-1 text-[11px] text-rose-600 flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />
+                  {errors.refNumber}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Remarks */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              Remarks / Supporting Bill Number (Optional)
+            </label>
+            <input
+              type="text"
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder="e.g. Bill #8821 attached, Approved by Managing Director"
+              className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-rose-600 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-slate-200/80 bg-slate-50/50 px-5 py-3.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 shadow-xs transition-colors"
+          >
+            Cancel (Esc)
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleSubmit(false)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-900 transition-colors"
+            >
+              <Save className="h-4 w-4" />
+              <span>Save Payment</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSubmit(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 transition-colors"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Save & Print Voucher</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

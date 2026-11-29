@@ -1,0 +1,422 @@
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  Calendar,
+  Building,
+  Bell,
+  Search,
+  ChevronDown,
+  Menu,
+  Users,
+  Layers,
+  FileText,
+  X,
+  LogOut,
+} from 'lucide-react';
+import { navItems } from './Sidebar';
+import { useAccounting } from '@/context/AccountingContext';
+import { EmployeeRole } from '@/data/mockEmployees';
+import { Customer } from '@/data/mockCustomers';
+import { ChitGroup } from '@/data/mockChitGroups';
+import { Transaction } from '@/data/mockAccountingData';
+
+interface TopHeaderProps {
+  onToggleSidebar: () => void;
+  collapsed: boolean;
+}
+
+export const TopHeader: React.FC<TopHeaderProps> = ({
+  onToggleSidebar,
+}) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const {
+    activeRole,
+    activeEmployee,
+    logout,
+    companySettings,
+    customers,
+    chitGroups,
+    transactions,
+  } = useAccounting();
+
+  const [currentDateStr, setCurrentDateStr] = useState('');
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Global search state
+  const [globalSearch, setGlobalSearch] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Determine current page info from route
+  const currentNav = navItems.find((item) =>
+    item.path === '/'
+      ? location.pathname === '/' || location.pathname === '/dashboard'
+      : location.pathname === item.path
+  );
+
+  const pageTitle = currentNav?.name || 'Dashboard';
+  const pageCategory = currentNav?.category || 'Overview';
+
+  useEffect(() => {
+    // Format date in clean financial style: e.g. "Wednesday, 25 Nov 2026"
+    const now = new Date();
+    const formatted = new Intl.DateTimeFormat('en-IN', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(now);
+    setCurrentDateStr(formatted);
+  }, []);
+
+  // Close dropdown on click outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setIsSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Keyboard shortcut Ctrl+K / Cmd+K
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setIsSearchOpen(true);
+      }
+      if (e.key === 'Escape') {
+        setIsSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Filtered search results
+  const searchResults = useMemo(() => {
+    const q = globalSearch.trim().toLowerCase();
+    if (!q) return { matchedCustomers: [] as Customer[], matchedGroups: [] as ChitGroup[], matchedTxns: [] as Transaction[] };
+
+    const matchedCustomers = customers
+      .filter((c: Customer) => c.name.toLowerCase().includes(q) || c.phone.includes(q) || c.id.toLowerCase().includes(q))
+      .slice(0, 3);
+
+    const matchedGroups = chitGroups
+      .filter((g: ChitGroup) => g.groupCode.toLowerCase().includes(q) || (g.remarks && g.remarks.toLowerCase().includes(q)) || (g.regRefNumber && g.regRefNumber.toLowerCase().includes(q)))
+      .slice(0, 3);
+
+    const matchedTxns = transactions
+      .filter((t: Transaction) => (t.receiptNumber && t.receiptNumber.toLowerCase().includes(q)) ||
+                     (t.voucherNumber && t.voucherNumber.toLowerCase().includes(q)) ||
+                     t.customerName.toLowerCase().includes(q) ||
+                     t.particulars.toLowerCase().includes(q))
+      .slice(0, 3);
+
+    return { matchedCustomers, matchedGroups, matchedTxns };
+  }, [globalSearch, customers, chitGroups, transactions]);
+
+  const getRoleBadgeStyle = (role: EmployeeRole) => {
+    switch (role) {
+      case 'Admin':
+        return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'Accountant':
+        return 'bg-blue-100 text-blue-800 border-blue-200';
+      case 'Employee':
+        return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b-2 border-slate-300 bg-white px-4 shadow-xs sm:px-6">
+      {/* Left: Mobile Toggle + Page Title & Category */}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={onToggleSidebar}
+          className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors md:hidden"
+          aria-label="Toggle Navigation"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+
+        <div className="flex flex-col">
+          <div className="flex items-center gap-2">
+            <h1 className="text-base font-bold text-slate-900 tracking-tight">
+              {pageTitle}
+            </h1>
+            <span className="hidden sm:inline-flex items-center rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 border border-slate-200">
+              {pageCategory}
+            </span>
+          </div>
+          <span className="text-[11px] text-slate-500 hidden sm:block">
+            {currentNav?.description || 'Financial Accounting Ledger'}
+          </span>
+        </div>
+      </div>
+
+      {/* Center/Right Utilities */}
+      <div className="flex items-center gap-3 sm:gap-4">
+        {/* Quick Search */}
+        <div className="hidden lg:flex items-center relative" ref={searchContainerRef}>
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={globalSearch}
+            onChange={(e) => {
+              setGlobalSearch(e.target.value);
+              setIsSearchOpen(true);
+            }}
+            onFocus={() => setIsSearchOpen(true)}
+            placeholder="Search accounts, chit groups, vouchers..."
+            className="w-64 rounded-full border border-slate-200 bg-slate-50/80 py-1.5 pl-9 pr-10 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition-all shadow-2xs"
+          />
+          {globalSearch ? (
+            <button
+              type="button"
+              onClick={() => {
+                setGlobalSearch('');
+                setIsSearchOpen(false);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-mono font-medium text-slate-400">
+              Ctrl K
+            </kbd>
+          )}
+
+          {/* Quick Search Results Dropdown */}
+          {isSearchOpen && globalSearch.trim() !== '' && (
+            <div className="absolute top-full left-0 mt-2 w-80 rounded-3xl bg-white shadow-xl border border-slate-200/80 p-2.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+              <div className="px-2.5 py-1.5 border-b border-slate-100 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <span>Quick Search Results</span>
+                <span>ESC to close</span>
+              </div>
+
+              {searchResults.matchedCustomers.length === 0 &&
+              searchResults.matchedGroups.length === 0 &&
+              searchResults.matchedTxns.length === 0 ? (
+                <div className="p-4 text-center text-xs text-slate-400">
+                  No matching records found for "{globalSearch}"
+                </div>
+              ) : (
+                <div className="max-h-80 overflow-y-auto space-y-2 p-1 text-xs">
+                  {/* Customers */}
+                  {searchResults.matchedCustomers.length > 0 && (
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 block mb-1">
+                        Subscribers
+                      </span>
+                      {searchResults.matchedCustomers.map((c: Customer) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setIsSearchOpen(false);
+                            navigate('/customers');
+                          }}
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-left text-xs transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Users className="h-3.5 w-3.5 text-blue-500" />
+                            <div>
+                              <span className="font-bold text-slate-800 block">{c.name}</span>
+                              <span className="text-[10px] text-slate-400">{c.phone} • {c.id}</span>
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono text-slate-400">{c.chitGroup}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Chit Groups */}
+                  {searchResults.matchedGroups.length > 0 && (
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 block mb-1">
+                        Chit Schemes
+                      </span>
+                      {searchResults.matchedGroups.map((g: ChitGroup) => (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => {
+                            setIsSearchOpen(false);
+                            navigate('/chit-groups');
+                          }}
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-left text-xs transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Layers className="h-3.5 w-3.5 text-indigo-500" />
+                            <div>
+                              <span className="font-bold text-slate-800 block">{g.groupCode}</span>
+                              <span className="text-[10px] text-slate-400">{g.remarks || `${g.durationMonths} Months`}</span>
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold text-blue-600">₹{g.chitValue.toLocaleString('en-IN')}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Transactions */}
+                  {searchResults.matchedTxns.length > 0 && (
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-2 block mb-1">
+                        Vouchers & Receipts
+                      </span>
+                      {searchResults.matchedTxns.map((t: Transaction) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => {
+                            setIsSearchOpen(false);
+                            navigate(t.type === 'RECEIPT' ? '/receipts' : '/payments');
+                          }}
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-slate-50 text-left text-xs transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-3.5 w-3.5 text-emerald-500" />
+                            <div>
+                              <span className="font-bold text-slate-800 block truncate max-w-[150px]">
+                                {t.receiptNumber || t.voucherNumber || t.id}
+                              </span>
+                              <span className="text-[10px] text-slate-400 truncate max-w-[150px] block">
+                                {t.customerName}
+                              </span>
+                            </div>
+                          </div>
+                          <span className={`text-[11px] font-mono font-bold ${t.type === 'RECEIPT' ? 'text-emerald-700' : 'text-rose-700'}`}>
+                            {t.type === 'RECEIPT' ? `+₹${t.moneyIn.toLocaleString('en-IN')}` : `-₹${t.moneyOut.toLocaleString('en-IN')}`}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Date Display */}
+        <div className="hidden md:flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 px-3.5 py-1.5 text-xs text-slate-700 font-medium shadow-2xs">
+          <Calendar className="h-3.5 w-3.5 text-blue-600" />
+          <span>{currentDateStr || '25 Nov 2026'}</span>
+        </div>
+
+        {/* Fiscal Year & Branch Badge */}
+        <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-600">
+          <Building className="h-3.5 w-3.5 text-slate-400" />
+          <span className="font-semibold text-slate-800">{companySettings.financialYear}</span>
+          <span className="text-slate-300">|</span>
+          <span className="truncate max-w-[120px]">{companySettings.branch.split('-')[0].trim()}</span>
+        </div>
+
+        {/* Notifications */}
+        <button
+          type="button"
+          className="relative flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
+          title="Notifications"
+          aria-label="Notifications"
+        >
+          <Bell className="h-4 w-4" />
+          <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-blue-600" />
+        </button>
+
+        <div className="h-6 w-px bg-slate-200" />
+
+        {/* Interactive Demo Role Switcher Dropdown */}
+        <div className="relative" ref={dropdownRef}>
+          <button
+            type="button"
+            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+            className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-full hover:bg-slate-100 transition-colors cursor-pointer border border-transparent hover:border-slate-200"
+            title="Click to switch live simulated system role"
+          >
+            <div className="relative">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0B1528] text-xs font-bold text-white shadow-xs">
+                {activeEmployee.name.split(' ').map((n) => n[0]).join('').slice(0, 2) || 'SK'}
+              </div>
+              <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
+            </div>
+
+            <div className="hidden sm:flex flex-col text-left">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-800 leading-tight truncate max-w-[130px]">
+                  {activeEmployee.name}
+                </span>
+                <span
+                  className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${getRoleBadgeStyle(
+                    activeRole
+                  )}`}
+                >
+                  {activeRole}
+                </span>
+              </div>
+              <span className="text-[10px] font-medium text-slate-500 leading-tight truncate max-w-[150px]">
+                {activeEmployee.designation}
+              </span>
+            </div>
+
+            <ChevronDown className="h-3.5 w-3.5 text-slate-400 hidden sm:block" />
+          </button>
+
+          {/* Dropdown Menu */}
+          {isDropdownOpen && (
+            <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white shadow-xl border-2 border-slate-200 p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-2 py-2 border-b border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-extrabold text-slate-900 truncate">
+                    {activeEmployee.name}
+                  </span>
+                  <span
+                    className={`text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${getRoleBadgeStyle(
+                      activeRole
+                    )}`}
+                  >
+                    {activeRole}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5 truncate">
+                  {activeEmployee.designation}
+                </p>
+                <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                  <span>ID: {activeEmployee.loginId || activeEmployee.id}</span>
+                  <span>{activeEmployee.id}</span>
+                </div>
+              </div>
+
+              <div className="pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsDropdownOpen(false);
+                    logout();
+                    navigate('/login', { replace: true });
+                  }}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-2 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Sign Out / Switch User</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
