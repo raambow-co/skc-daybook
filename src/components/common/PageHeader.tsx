@@ -38,7 +38,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             ))}
           </nav>
         )}
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 font-sans">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 font-sans">
           {title}
         </h1>
         {subtitle && (

@@ -251,7 +251,7 @@ export const SettingsPage: React.FC = () => {
       />
 
       {/* Tab Navigation */}
-      <div className="flex items-center gap-1.5 p-1 bg-white border-2 border-slate-300 rounded-full w-fit shadow-xs">
+      <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-white border-2 border-slate-300 rounded-2xl sm:rounded-full w-full sm:w-fit shadow-xs">
         <button
           type="button"
           onClick={() => setActiveTab('company')}
@@ -840,7 +840,7 @@ export const SettingsPage: React.FC = () => {
         <div className="space-y-4">
           {/* Audit Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-slate-300 bg-white p-4 shadow-xs">
-            <div className="flex flex-1 items-center gap-2 min-w-[240px]">
+            <div className="flex flex-1 items-center gap-2 min-w-0 w-full sm:w-auto">
               <div className="relative w-full max-w-md">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                 <input

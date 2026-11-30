@@ -487,7 +487,7 @@ export const ChitGroupsPage: React.FC = () => {
         </div>
 
         {/* 5. Pagination Bar */}
-        <div className="flex items-center justify-between border-t-2 border-slate-300 bg-slate-100/90 px-4 py-3 text-xs text-slate-600">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t-2 border-slate-300 bg-slate-100/90 px-4 py-3 text-xs text-slate-600">
           <div className="flex items-center gap-2">
             <span>Rows per page:</span>
             <select

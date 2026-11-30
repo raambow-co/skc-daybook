@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ShieldCheck,
   Lock,
+  X,
 } from 'lucide-react';
 import { NavItem } from '@/types/navigation';
 import { useAccounting } from '@/context/AccountingContext';
@@ -23,6 +24,8 @@ import { useAccounting } from '@/context/AccountingContext';
 interface SidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }
 
 export const navItems: NavItem[] = [
@@ -110,6 +113,8 @@ export const navItems: NavItem[] = [
 export const Sidebar: React.FC<SidebarProps> = ({
   collapsed,
   onToggleCollapse,
+  mobileOpen = false,
+  onCloseMobile,
 }) => {
   const { activeRole } = useAccounting();
 
@@ -136,8 +141,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       className={`fixed top-0 left-0 z-40 h-screen select-none transition-all duration-300 ease-in-out flex flex-col bg-[#0B1528] text-slate-300 border-r border-[#1E293B] shadow-xl ${
-        collapsed ? 'w-20' : 'w-64'
-      }`}
+        mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+      } ${collapsed ? 'w-64 lg:w-20' : 'w-64'}`}
     >
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between px-4 border-b border-[#1E293B]/80 bg-[#080F1E]">
@@ -146,7 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="text-sm font-extrabold tracking-tight">SKC</span>
           </div>
 
-          {!collapsed && (
+          {(!collapsed || mobileOpen) && (
             <div className="flex flex-col truncate">
               <span className="text-sm font-bold tracking-tight text-white uppercase">
                 Siva Kaveri Chits
@@ -158,15 +163,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        {/* Toggle Button */}
+        {/* Desktop Collapse Toggle */}
         <button
           onClick={onToggleCollapse}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+          className="hidden lg:flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
           title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           aria-label={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
         >
           {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
         </button>
+
+        {/* Mobile Close Button */}
+        {onCloseMobile && (
+          <button
+            onClick={onCloseMobile}
+            className="flex lg:hidden h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+            aria-label="Close Menu"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Navigation List */}
@@ -180,6 +196,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={() => onCloseMobile?.()}
               title={
                 collapsed
                   ? isRestricted

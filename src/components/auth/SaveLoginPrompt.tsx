@@ -24,7 +24,7 @@ export const SaveLoginPrompt: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 w-full max-w-sm px-4 sm:px-0 animate-in slide-in-from-bottom-4 fade-in duration-300">
+    <div className="fixed bottom-3 left-3 right-3 sm:left-auto sm:bottom-5 sm:right-5 z-50 sm:w-full sm:max-w-sm animate-in slide-in-from-bottom-4 fade-in duration-300">
       <div className="relative overflow-hidden rounded-2xl border border-slate-700/80 bg-[#0B1528] p-4 text-white shadow-2xl">
         {/* Subtle ambient accent */}
         <div className="pointer-events-none absolute -top-12 -right-12 h-28 w-28 rounded-full bg-blue-500/20 blur-2xl" />

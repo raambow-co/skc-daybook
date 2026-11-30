@@ -351,7 +351,7 @@ export const ReportsPage: React.FC = () => {
             <span className="font-semibold text-slate-500 mr-1 uppercase text-[10px] tracking-wider">
               Date Period:
             </span>
-            <div className="flex items-center rounded-full border border-slate-200 bg-slate-50 p-1 text-xs shadow-xs">
+            <div className="flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-slate-200 bg-slate-50 p-1 text-xs shadow-xs">
               {(
                 [
                   { id: 'TODAY', label: 'Today' },
@@ -556,7 +556,7 @@ export const ReportsPage: React.FC = () => {
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
                 placeholder="Search table rows..."
-                className="rounded-full border border-slate-200 bg-white py-1.5 pl-8.5 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 shadow-xs w-52"
+                className="rounded-full border border-slate-200 bg-white py-1.5 pl-8.5 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 shadow-xs w-full sm:w-52"
               />
             </div>
             <span className="text-[11px] font-mono text-slate-500">
