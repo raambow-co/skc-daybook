@@ -237,7 +237,7 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {/* Date Range Selector */}
-          <div className="flex items-center rounded-full border border-slate-300 bg-slate-100 p-1 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-slate-200 bg-slate-100/80 p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setDateFilter('TODAY')}
@@ -286,98 +286,98 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. Financial Summary Cards (5 Distinguishable Colored Cards) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* 2. Financial Summary Cards (5 Distinguishable Fintech Cards) */}
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
         {/* Card 1: Opening Cash Balance - Blue Theme */}
-        <div className="rounded-2xl border-2 border-blue-400 bg-gradient-to-br from-blue-50 via-sky-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-blue-500 transition-all duration-300">
+        <div className="rounded-2xl border border-blue-200/90 border-t-4 border-t-blue-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-blue-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between text-blue-950">
             <span className="text-[11px] font-bold uppercase tracking-wider">
               Opening Cash
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs">
-              <Wallet className="h-4 w-4 stroke-[2.5]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20">
+              <Wallet className="h-4 w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2 text-xl font-black text-blue-900 font-mono tracking-tight">
+          <div className="mt-2.5 text-xl font-black text-blue-950 font-mono tabular-nums tracking-tight">
             {formatIndianCurrency(financialSummary.openingCash)}
           </div>
-          <p className="mt-1 text-[11px] text-blue-800 font-medium">
+          <p className="mt-1.5 text-[11px] text-slate-600 font-medium">
             Vault brought forward
           </p>
         </div>
 
         {/* Card 2: Today's Collections - Emerald Theme */}
-        <div className="rounded-2xl border-2 border-emerald-400 bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all duration-300">
+        <div className="rounded-2xl border border-emerald-200/90 border-t-4 border-t-emerald-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-emerald-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between text-emerald-950">
             <span className="text-[11px] font-bold uppercase tracking-wider">
               {dateFilter === 'TODAY' ? "Today's Collections" : 'Period Collections'}
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xs">
-              <ArrowDownLeft className="h-4 w-4 stroke-[2.5]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/20">
+              <ArrowDownLeft className="h-4 w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2 text-xl font-black text-emerald-700 font-mono tracking-tight">
+          <div className="mt-2.5 text-xl font-black text-emerald-700 font-mono tabular-nums tracking-tight">
             + {formatIndianCurrency(financialSummary.totalCollections)}
           </div>
-          <div className="mt-1 flex items-center justify-between text-[11px]">
-            <span className="rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 px-2 py-0.5 font-bold text-[10px]">{financialSummary.receiptCount} Vouchers</span>
-            <span className="font-mono text-emerald-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashCollections, false)}</span>
+          <div className="mt-1.5 flex items-center justify-between text-[11px]">
+            <span className="rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 px-2 py-0.5 font-bold text-[10px]">{financialSummary.receiptCount} Vouchers</span>
+            <span className="font-mono tabular-nums text-emerald-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashCollections, false)}</span>
           </div>
         </div>
 
         {/* Card 3: Today's Payments - Rose Theme */}
-        <div className="rounded-2xl border-2 border-rose-400 bg-gradient-to-br from-rose-50 via-red-50/40 to-white p-5 shadow-sm hover:shadow-md hover:border-rose-500 transition-all duration-300">
+        <div className="rounded-2xl border border-rose-200/90 border-t-4 border-t-rose-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-rose-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between text-rose-950">
             <span className="text-[11px] font-bold uppercase tracking-wider">
               {dateFilter === 'TODAY' ? "Today's Payments" : 'Period Payments'}
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-xs">
-              <ArrowUpRight className="h-4 w-4 stroke-[2.5]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm shadow-rose-600/20">
+              <ArrowUpRight className="h-4 w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2 text-xl font-black text-rose-700 font-mono tracking-tight">
+          <div className="mt-2.5 text-xl font-black text-rose-700 font-mono tabular-nums tracking-tight">
             - {formatIndianCurrency(financialSummary.totalPayments)}
           </div>
-          <div className="mt-1 flex items-center justify-between text-[11px]">
-            <span className="rounded-full bg-rose-100 text-rose-900 border border-rose-300 px-2 py-0.5 font-bold text-[10px]">{financialSummary.paymentCount} Vouchers</span>
-            <span className="font-mono text-rose-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashPayments, false)}</span>
+          <div className="mt-1.5 flex items-center justify-between text-[11px]">
+            <span className="rounded-full bg-rose-100 text-rose-900 border border-rose-200 px-2 py-0.5 font-bold text-[10px]">{financialSummary.paymentCount} Vouchers</span>
+            <span className="font-mono tabular-nums text-rose-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashPayments, false)}</span>
           </div>
         </div>
 
         {/* Card 4: Current Cash in Hand - Amber Theme */}
-        <div className="rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-orange-50/40 to-white p-5 shadow-sm hover:shadow-md hover:border-amber-500 transition-all duration-300">
+        <div className="rounded-2xl border border-amber-200/90 border-t-4 border-t-amber-500 ring-1 ring-slate-900/5 bg-gradient-to-br from-amber-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between text-amber-950">
             <span className="text-[11px] font-bold uppercase tracking-wider">
               Current Cash in Hand
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-xs">
-              <ShieldCheck className="h-4 w-4 stroke-[2.5]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-500/20">
+              <ShieldCheck className="h-4 w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2 text-xl font-black text-amber-900 font-mono tracking-tight">
+          <div className="mt-2.5 text-xl font-black text-amber-900 font-mono tabular-nums tracking-tight">
             {formatIndianCurrency(financialSummary.currentCashInHand)}
           </div>
-          <p className="mt-1 text-[11px] text-amber-800 font-medium">
-            Physical Vault & Counter
+          <p className="mt-1.5 text-[11px] text-slate-600 font-medium">
+            Physical Vault &amp; Counter
           </p>
         </div>
 
         {/* Card 5: Bank Balance - Indigo Theme */}
-        <div className="rounded-2xl border-2 border-indigo-400 bg-gradient-to-br from-indigo-50 via-blue-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-indigo-500 transition-all duration-300">
+        <div className="rounded-2xl border border-indigo-200/90 border-t-4 border-t-indigo-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-indigo-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
           <div className="flex items-center justify-between text-indigo-950">
             <span className="text-[11px] font-bold uppercase tracking-wider">
               Bank Balance
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xs">
-              <Building2 className="h-4 w-4 stroke-[2.5]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20">
+              <Building2 className="h-4 w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2 text-xl font-black text-indigo-900 font-mono tracking-tight">
+          <div className="mt-2.5 text-xl font-black text-indigo-950 font-mono tabular-nums tracking-tight">
             {formatIndianCurrency(financialSummary.bankBalance)}
           </div>
-          <p className="mt-1 text-[11px] text-slate-500 flex items-center justify-between">
-            <span className="rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300 px-2 py-0.5 font-bold text-[10px]">{bankAccounts.length} A/Cs</span>
-            <span className="font-bold text-slate-700 text-[10px]">Total: {formatIndianCurrency(financialSummary.combinedBalance)}</span>
+          <p className="mt-1.5 text-[11px] text-slate-500 flex items-center justify-between">
+            <span className="rounded-full bg-indigo-100 text-indigo-900 border border-indigo-200 px-2 py-0.5 font-bold text-[10px]">{bankAccounts.length} A/Cs</span>
+            <span className="font-bold font-mono tabular-nums text-slate-700 text-[10px]">Total: {formatIndianCurrency(financialSummary.combinedBalance)}</span>
           </p>
         </div>
       </div>
@@ -552,16 +552,16 @@ export const DashboardPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b-2 border-slate-300 bg-slate-200/90 text-[11px] font-bold uppercase tracking-wider text-slate-800">
-                <th className="py-3 px-3.5 border-r border-slate-300 w-32">Transaction ID</th>
-                <th className="py-3 px-3.5 border-r border-slate-300 w-24">Date</th>
-                <th className="py-3 px-3.5 border-r border-slate-300 w-24">Time</th>
-                <th className="py-3 px-3.5 border-r border-slate-300">Customer Name / Particulars</th>
-                <th className="py-3 px-3.5 border-r border-slate-300 w-28">Chit Group</th>
-                <th className="py-3 px-3.5 border-r border-slate-300 w-28 text-center">Payment Mode</th>
-                <th className="py-3 px-3.5 border-r border-slate-300 w-32 text-right">Money In (₹)</th>
-                <th className="py-3 px-3.5 border-r border-slate-300 w-32 text-right">Money Out (₹)</th>
-                <th className="py-3 px-3.5 w-36">Recorded By</th>
+              <tr className="border-b border-slate-800 bg-[#0F1D38] text-[11px] font-bold uppercase tracking-wider text-slate-100">
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-32">Transaction ID</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-24">Date</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-24">Time</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60">Customer Name / Particulars</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-28">Chit Group</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-28 text-center">Payment Mode</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-32 text-right">Money In (₹)</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-32 text-right">Money Out (₹)</th>
+                <th className="py-3.5 px-3.5 w-36">Recorded By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-sans">
@@ -657,13 +657,31 @@ export const DashboardPage: React.FC = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-500">
-                    <p className="text-sm font-semibold text-slate-700">
-                      No matching transactions found
+                  <td colSpan={9} className="py-12 px-4 text-center text-slate-500">
+                    <p className="text-sm font-bold text-slate-800">
+                      No transactions recorded yet
                     </p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Try adjusting the search query, transaction type filter, or date range.
+                    <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                      Start recording your cash inflow or outflow using the buttons below.
                     </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsReceiptModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition-colors cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>New Receipt</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsPaymentModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-rose-800 transition-colors cursor-pointer"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                        <span>New Payment</span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )}
