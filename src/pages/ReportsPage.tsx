@@ -500,7 +500,7 @@ export const ReportsPage: React.FC = () => {
       </div>
 
       {/* 4. Dynamic Summary Cards for Selected Report */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {report.summaryCards.map((card, i) => (
           <div
             key={i}

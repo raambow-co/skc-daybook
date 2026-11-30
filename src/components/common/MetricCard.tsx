@@ -84,23 +84,23 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   const colors = colorMap[accentColor];
 
   return (
-    <div className={`rounded-2xl ${colors.cardBorder} ${colors.cardBg} p-5 sm:p-6 shadow-sm hover:shadow-md transition-all duration-300`}>
-      <div className="flex items-start justify-between">
-        <div>
-          <p className={`text-[11px] font-bold tracking-wider uppercase ${colors.titleColor}`}>
+    <div className={`rounded-2xl ${colors.cardBorder} ${colors.cardBg} p-3.5 sm:p-5 shadow-sm hover:shadow-md transition-all duration-300`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className={`text-[10px] sm:text-[11px] font-bold tracking-wider uppercase truncate ${colors.titleColor}`}>
             {title}
           </p>
-          <div className={`mt-2 text-2xl font-black tracking-tight ${colors.valueColor} tabular-numbers font-mono`}>
+          <div className={`mt-1.5 sm:mt-2 text-base sm:text-2xl font-black tracking-tight ${colors.valueColor} tabular-numbers font-mono truncate`}>
             {value}
           </div>
           {subtitle && (
-            <p className="mt-1 text-xs text-slate-600 font-medium">
+            <p className="mt-1 text-[10px] sm:text-xs text-slate-600 font-medium line-clamp-1">
               {subtitle}
             </p>
           )}
         </div>
-        <div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${colors.iconBg}`}>
-          <Icon className="h-5 w-5" />
+        <div className={`flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl ${colors.iconBg}`}>
+          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
         </div>
       </div>
 

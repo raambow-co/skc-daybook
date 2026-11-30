@@ -263,7 +263,7 @@ export const CashBookPage: React.FC = () => {
       </div>
 
       {/* 1. Summary Cards (4 Distinguishable Colored Cards) */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         {/* Card 1: Opening Cash Balance - Blue Theme */}
         <div className="rounded-2xl border-2 border-blue-400 bg-gradient-to-br from-blue-50 via-sky-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-blue-500 transition-all duration-300">
           <div className="flex items-center justify-between text-blue-950">

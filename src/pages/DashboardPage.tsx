@@ -207,175 +207,176 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* 1. Header: Title, Live Date/Time, and Date Filter */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border-2 border-slate-300 bg-white p-5 sm:p-6 shadow-xs">
+      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200 ring-1 ring-slate-900/5 bg-white p-4 sm:p-6 shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 font-sans">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 font-sans">
               Financial Accounting Dashboard
             </h1>
-            <span className="hidden md:inline-flex items-center rounded-full border border-blue-300 bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
+            <span className="hidden md:inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
               FY 2026-27
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-slate-500 font-medium">
-            Siva Kaveri Chits &bull; Main Office Cash & Bank Counter Ledger
+          <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 font-medium">
+            Siva Kaveri Chits &bull; Main Office Cash &amp; Bank Counter Ledger
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
           {/* Live Date and Time Display */}
-          <div className="flex items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-3.5 py-1.5 text-xs text-slate-800 font-mono shadow-xs">
+          <div className="flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] sm:text-xs text-slate-800 font-mono w-fit">
             <div className="flex items-center gap-1.5 font-bold text-slate-800">
               <Calendar className="h-3.5 w-3.5 text-blue-700" />
               <span>{formattedLiveClock.datePart}</span>
             </div>
-            <span className="text-slate-400">|</span>
+            <span className="text-slate-300">|</span>
             <div className="flex items-center gap-1.5 font-medium text-slate-600">
               <Clock className="h-3.5 w-3.5 text-slate-500" />
               <span>{formattedLiveClock.timePart}</span>
             </div>
           </div>
 
-          {/* Date Range Selector */}
-          <div className="flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-slate-200 bg-slate-100/80 p-1 text-xs font-semibold">
+          {/* Single-Line Date Range Selector */}
+          <div className="grid grid-cols-4 sm:flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 w-full sm:w-auto font-semibold">
             <button
               type="button"
               onClick={() => setDateFilter('TODAY')}
-              className={`rounded-full px-3 py-1 text-xs transition-all ${
+              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
                 dateFilter === 'TODAY'
-                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Today (25/11)
+              Today<span className="hidden sm:inline"> (25/11)</span>
             </button>
             <button
               type="button"
               onClick={() => setDateFilter('YESTERDAY')}
-              className={`rounded-full px-3 py-1 text-xs transition-all ${
+              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
                 dateFilter === 'YESTERDAY'
-                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Yesterday (24/11)
+              Yesterday<span className="hidden sm:inline"> (24/11)</span>
             </button>
             <button
               type="button"
               onClick={() => setDateFilter('WEEK')}
-              className={`rounded-full px-3 py-1 text-xs transition-all ${
+              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
                 dateFilter === 'WEEK'
-                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              This Week
+              <span className="sm:hidden">Week</span>
+              <span className="hidden sm:inline">This Week</span>
             </button>
             <button
               type="button"
               onClick={() => setDateFilter('ALL')}
-              className={`rounded-full px-3 py-1 text-xs transition-all ${
+              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
                 dateFilter === 'ALL'
-                  ? 'bg-slate-900 text-white shadow-xs font-bold'
+                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              All Records
+              All<span className="hidden sm:inline"> Records</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* 2. Financial Summary Cards (5 Distinguishable Fintech Cards) */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+      {/* 2. Financial Summary Cards (2x2 on mobile + full-width Bank Balance, 5-in-a-row on desktop) */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
         {/* Card 1: Opening Cash Balance - Blue Theme */}
-        <div className="rounded-2xl border border-blue-200/90 border-t-4 border-t-blue-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-blue-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center justify-between text-blue-950">
-            <span className="text-[11px] font-bold uppercase tracking-wider">
+        <div className="rounded-2xl border border-blue-200/90 border-t-4 border-t-blue-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-blue-50/80 via-white to-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center justify-between gap-1.5 text-blue-950">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider truncate">
               Opening Cash
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20">
-              <Wallet className="h-4 w-4 stroke-[2.2]" />
+            <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/20">
+              <Wallet className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2.5 text-xl font-black text-blue-950 font-mono tabular-nums tracking-tight">
+          <div className="mt-2 text-base sm:text-xl font-black text-blue-950 font-mono tabular-nums tracking-tight truncate">
             {formatIndianCurrency(financialSummary.openingCash)}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-600 font-medium">
+          <p className="mt-1 text-[10px] sm:text-[11px] text-slate-600 font-medium truncate">
             Vault brought forward
           </p>
         </div>
 
         {/* Card 2: Today's Collections - Emerald Theme */}
-        <div className="rounded-2xl border border-emerald-200/90 border-t-4 border-t-emerald-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-emerald-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center justify-between text-emerald-950">
-            <span className="text-[11px] font-bold uppercase tracking-wider">
-              {dateFilter === 'TODAY' ? "Today's Collections" : 'Period Collections'}
+        <div className="rounded-2xl border border-emerald-200/90 border-t-4 border-t-emerald-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-emerald-50/80 via-white to-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center justify-between gap-1.5 text-emerald-950">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider truncate">
+              {dateFilter === 'TODAY' ? "Collections" : 'Collections'}
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/20">
-              <ArrowDownLeft className="h-4 w-4 stroke-[2.2]" />
+            <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm shadow-emerald-600/20">
+              <ArrowDownLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2.5 text-xl font-black text-emerald-700 font-mono tabular-nums tracking-tight">
+          <div className="mt-2 text-base sm:text-xl font-black text-emerald-700 font-mono tabular-nums tracking-tight truncate">
             + {formatIndianCurrency(financialSummary.totalCollections)}
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px]">
-            <span className="rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 px-2 py-0.5 font-bold text-[10px]">{financialSummary.receiptCount} Vouchers</span>
-            <span className="font-mono tabular-nums text-emerald-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashCollections, false)}</span>
+          <div className="mt-1 flex items-center justify-between gap-1 text-[10px] sm:text-[11px]">
+            <span className="rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 px-1.5 sm:px-2 py-0.5 font-bold text-[9px] sm:text-[10px] whitespace-nowrap">{financialSummary.receiptCount} Rec</span>
+            <span className="font-mono tabular-nums text-emerald-800 font-bold truncate">Cash: {formatIndianCurrency(financialSummary.cashCollections, false)}</span>
           </div>
         </div>
 
         {/* Card 3: Today's Payments - Rose Theme */}
-        <div className="rounded-2xl border border-rose-200/90 border-t-4 border-t-rose-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-rose-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center justify-between text-rose-950">
-            <span className="text-[11px] font-bold uppercase tracking-wider">
-              {dateFilter === 'TODAY' ? "Today's Payments" : 'Period Payments'}
+        <div className="rounded-2xl border border-rose-200/90 border-t-4 border-t-rose-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-rose-50/80 via-white to-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center justify-between gap-1.5 text-rose-950">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider truncate">
+              {dateFilter === 'TODAY' ? "Payments" : 'Payments'}
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm shadow-rose-600/20">
-              <ArrowUpRight className="h-4 w-4 stroke-[2.2]" />
+            <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white shadow-sm shadow-rose-600/20">
+              <ArrowUpRight className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2.5 text-xl font-black text-rose-700 font-mono tabular-nums tracking-tight">
+          <div className="mt-2 text-base sm:text-xl font-black text-rose-700 font-mono tabular-nums tracking-tight truncate">
             - {formatIndianCurrency(financialSummary.totalPayments)}
           </div>
-          <div className="mt-1.5 flex items-center justify-between text-[11px]">
-            <span className="rounded-full bg-rose-100 text-rose-900 border border-rose-200 px-2 py-0.5 font-bold text-[10px]">{financialSummary.paymentCount} Vouchers</span>
-            <span className="font-mono tabular-nums text-rose-800 font-bold text-[11px]">Cash: {formatIndianCurrency(financialSummary.cashPayments, false)}</span>
+          <div className="mt-1 flex items-center justify-between gap-1 text-[10px] sm:text-[11px]">
+            <span className="rounded-full bg-rose-100 text-rose-900 border border-rose-200 px-1.5 sm:px-2 py-0.5 font-bold text-[9px] sm:text-[10px] whitespace-nowrap">{financialSummary.paymentCount} Pay</span>
+            <span className="font-mono tabular-nums text-rose-800 font-bold truncate">Cash: {formatIndianCurrency(financialSummary.cashPayments, false)}</span>
           </div>
         </div>
 
         {/* Card 4: Current Cash in Hand - Amber Theme */}
-        <div className="rounded-2xl border border-amber-200/90 border-t-4 border-t-amber-500 ring-1 ring-slate-900/5 bg-gradient-to-br from-amber-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center justify-between text-amber-950">
-            <span className="text-[11px] font-bold uppercase tracking-wider">
-              Current Cash in Hand
+        <div className="rounded-2xl border border-amber-200/90 border-t-4 border-t-amber-500 ring-1 ring-slate-900/5 bg-gradient-to-br from-amber-50/80 via-white to-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center justify-between gap-1.5 text-amber-950">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider truncate">
+              Cash in Hand
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-500/20">
-              <ShieldCheck className="h-4 w-4 stroke-[2.2]" />
+            <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm shadow-amber-500/20">
+              <ShieldCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2.5 text-xl font-black text-amber-900 font-mono tabular-nums tracking-tight">
+          <div className="mt-2 text-base sm:text-xl font-black text-amber-900 font-mono tabular-nums tracking-tight truncate">
             {formatIndianCurrency(financialSummary.currentCashInHand)}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-600 font-medium">
+          <p className="mt-1 text-[10px] sm:text-[11px] text-slate-600 font-medium truncate">
             Physical Vault &amp; Counter
           </p>
         </div>
 
         {/* Card 5: Bank Balance - Indigo Theme */}
-        <div className="rounded-2xl border border-indigo-200/90 border-t-4 border-t-indigo-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-indigo-50/80 via-white to-white p-5 shadow-sm hover:shadow-md transition-all duration-300">
-          <div className="flex items-center justify-between text-indigo-950">
-            <span className="text-[11px] font-bold uppercase tracking-wider">
+        <div className="col-span-2 lg:col-span-1 rounded-2xl border border-indigo-200/90 border-t-4 border-t-indigo-600 ring-1 ring-slate-900/5 bg-gradient-to-br from-indigo-50/80 via-white to-white p-3.5 sm:p-5 shadow-sm hover:shadow-md transition-all duration-300">
+          <div className="flex items-center justify-between gap-1.5 text-indigo-950">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider truncate">
               Bank Balance
             </span>
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20">
-              <Building2 className="h-4 w-4 stroke-[2.2]" />
+            <div className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm shadow-indigo-600/20">
+              <Building2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.2]" />
             </div>
           </div>
-          <div className="mt-2.5 text-xl font-black text-indigo-950 font-mono tabular-nums tracking-tight">
+          <div className="mt-2 text-base sm:text-xl font-black text-indigo-950 font-mono tabular-nums tracking-tight">
             {formatIndianCurrency(financialSummary.bankBalance)}
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500 flex items-center justify-between">
+          <p className="mt-1 text-[10px] sm:text-[11px] text-slate-500 flex items-center justify-between">
             <span className="rounded-full bg-indigo-100 text-indigo-900 border border-indigo-200 px-2 py-0.5 font-bold text-[10px]">{bankAccounts.length} A/Cs</span>
             <span className="font-bold font-mono tabular-nums text-slate-700 text-[10px]">Total: {formatIndianCurrency(financialSummary.combinedBalance)}</span>
           </p>
@@ -383,23 +384,23 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* 3. Prominent Quick-Action Buttons */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-slate-300 bg-white p-4 sm:p-5 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200 ring-1 ring-slate-900/5 bg-white p-4 sm:p-5 shadow-xs">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
             Accounting Actions:
           </span>
           <span className="text-xs text-slate-400 hidden sm:inline">&bull;</span>
           <span className="text-xs text-slate-600 hidden sm:inline">
-            Direct ledger posting & daily books
+            Direct ledger posting &amp; daily books
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
           {/* New Receipt Button */}
           <button
             type="button"
             onClick={() => setIsReceiptModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-3.5 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors cursor-pointer"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span>New Receipt</span>
@@ -409,7 +410,7 @@ export const DashboardPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsPaymentModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-600 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-700 px-3.5 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-600 transition-colors cursor-pointer"
           >
             <Minus className="h-4 w-4 stroke-[2.5]" />
             <span>New Payment</span>
@@ -418,7 +419,7 @@ export const DashboardPage: React.FC = () => {
           {/* View Day Book Button */}
           <Link
             to="/day-book"
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-700 transition-colors"
+            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-[#0B1528] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-700 transition-colors"
           >
             <BookOpen className="h-4 w-4" />
             <span>View Day Book</span>

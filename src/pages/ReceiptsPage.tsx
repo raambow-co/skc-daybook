@@ -179,7 +179,7 @@ export const ReceiptsPage: React.FC = () => {
       </div>
 
       {/* 1. Summary Cards (4 Distinguishable Colored Cards) */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
         {/* Card 1: Today's Total Collections - Emerald Theme */}
         <div className="rounded-2xl border-2 border-emerald-400 bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white p-5 shadow-sm hover:shadow-md hover:border-emerald-500 transition-all duration-300">
           <div className="flex items-center justify-between text-emerald-950">

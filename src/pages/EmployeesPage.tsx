@@ -207,7 +207,7 @@ export const EmployeesPage: React.FC = () => {
       />
 
       {/* Summary Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
         <MetricCard
           title="Total Staff"
           value={String(totalEmployees)}
