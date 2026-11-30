@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Calendar,
+  Clock,
   Building,
   Bell,
   Search,
@@ -40,7 +41,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     transactions,
   } = useAccounting();
 
-  const [currentDateStr, setCurrentDateStr] = useState('');
+  const [currentDateTime, setCurrentDateTime] = useState(new Date());
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -61,16 +62,28 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const pageCategory = currentNav?.category || 'Overview';
 
   useEffect(() => {
-    // Format date in clean financial style: e.g. "Wednesday, 25 Nov 2026"
-    const now = new Date();
-    const formatted = new Intl.DateTimeFormat('en-IN', {
-      weekday: 'short',
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }).format(now);
-    setCurrentDateStr(formatted);
+    const timer = setInterval(() => {
+      setCurrentDateTime(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
   }, []);
+
+  const formattedLiveClock = useMemo(() => {
+    const day = String(currentDateTime.getDate()).padStart(2, '0');
+    const month = String(currentDateTime.getMonth() + 1).padStart(2, '0');
+    const year = currentDateTime.getFullYear();
+    const datePart = `${day}/${month}/${year}`;
+
+    let hours = currentDateTime.getHours();
+    const minutes = String(currentDateTime.getMinutes()).padStart(2, '0');
+    const seconds = String(currentDateTime.getSeconds()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    const timePart = `${String(hours).padStart(2, '0')}:${minutes}:${seconds} ${ampm}`;
+
+    return { datePart, timePart };
+  }, [currentDateTime]);
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -311,10 +324,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </div>
 
-        {/* Date Display */}
-        <div className="hidden md:flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 px-3.5 py-1.5 text-xs text-slate-700 font-medium shadow-2xs">
-          <Calendar className="h-3.5 w-3.5 text-blue-600" />
-          <span>{currentDateStr || '25 Nov 2026'}</span>
+        {/* Live Date & Time Display in Navbar */}
+        <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-slate-200 bg-slate-50 px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs text-slate-800 font-mono shadow-2xs shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5 font-bold text-slate-800">
+            <Calendar className="h-3.5 w-3.5 text-blue-600" />
+            <span>{formattedLiveClock.datePart}</span>
+          </div>
+          <span className="hidden sm:inline text-slate-300">|</span>
+          <div className="flex items-center gap-1 font-medium text-slate-600">
+            <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-slate-500" />
+            <span className="tabular-nums">{formattedLiveClock.timePart}</span>
+          </div>
         </div>
 
         {/* Fiscal Year & Branch Badge */}

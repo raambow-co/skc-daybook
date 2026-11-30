@@ -5,8 +5,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Building2,
-  Calendar,
-  Clock,
   Search,
   Plus,
   Minus,
@@ -31,8 +29,7 @@ type TxnTypeFilter = 'ALL' | 'IN' | 'OUT' | 'CASH' | 'BANK';
 export const DashboardPage: React.FC = () => {
   const { transactions, openingCashBalance, bankAccounts } = useAccounting();
 
-  // 1. Header: Live clock and date state
-  const [currentDateTime, setCurrentDateTime] = useState(new Date());
+  // 1. Header: Date filter state
   const [dateFilter, setDateFilter] = useState<DateFilterType>('TODAY');
   
   // 4 & 5. Filters, Search and Pagination State
@@ -46,31 +43,6 @@ export const DashboardPage: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [printReceiptTxn, setPrintReceiptTxn] = useState<Transaction | null>(null);
   const [printPaymentTxn, setPrintPaymentTxn] = useState<Transaction | null>(null);
-
-  // Live real-time clock update (DD/MM/YYYY and 12-hour hh:mm:ss A)
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentDateTime(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const formattedLiveClock = useMemo(() => {
-    const day = String(currentDateTime.getDate()).padStart(2, '0');
-    const month = String(currentDateTime.getMonth() + 1).padStart(2, '0');
-    const year = currentDateTime.getFullYear();
-    const datePart = `${day}/${month}/${year}`;
-
-    let hours = currentDateTime.getHours();
-    const minutes = String(currentDateTime.getMinutes()).padStart(2, '0');
-    const seconds = String(currentDateTime.getSeconds()).padStart(2, '0');
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    hours = hours % 12;
-    hours = hours ? hours : 12;
-    const timePart = `${String(hours).padStart(2, '0')}:${minutes}:${seconds} ${ampm}`;
-
-    return { datePart, timePart };
-  }, [currentDateTime]);
 
   // Filter transactions by selected date range
   const dateFilteredTransactions = useMemo(() => {
@@ -224,19 +196,6 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-            {/* Live Date and Time Display */}
-            <div className="flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] sm:text-xs text-slate-800 font-mono w-fit">
-              <div className="flex items-center gap-1.5 font-bold text-slate-800">
-                <Calendar className="h-3.5 w-3.5 text-blue-700" />
-                <span>{formattedLiveClock.datePart}</span>
-              </div>
-              <span className="text-slate-300">|</span>
-              <div className="flex items-center gap-1.5 font-medium text-slate-600">
-                <Clock className="h-3.5 w-3.5 text-slate-500" />
-                <span>{formattedLiveClock.timePart}</span>
-              </div>
-            </div>
-
             {/* Single-Line Date Range Selector */}
             <div className="grid grid-cols-4 sm:flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 w-full sm:w-auto font-semibold">
               <button
