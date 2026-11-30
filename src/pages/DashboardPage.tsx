@@ -206,83 +206,119 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* 1. Header: Title, Live Date/Time, and Date Filter */}
-      <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-slate-200 ring-1 ring-slate-900/5 bg-white p-4 sm:p-6 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 font-sans">
-              Financial Accounting Dashboard
-            </h1>
-            <span className="hidden md:inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
-              FY 2026-27
-            </span>
+      {/* 1. Header: Title, Live Date/Time, Date Filter & Primary Actions */}
+      <div className="rounded-2xl border border-slate-200 ring-1 ring-slate-900/5 bg-white p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 font-sans">
+                Financial Accounting Dashboard
+              </h1>
+              <span className="hidden md:inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-900">
+                FY 2026-27
+              </span>
+            </div>
+            <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 font-medium">
+              Siva Kaveri Chits &bull; Main Office Cash &amp; Bank Counter Ledger
+            </p>
           </div>
-          <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 font-medium">
-            Siva Kaveri Chits &bull; Main Office Cash &amp; Bank Counter Ledger
-          </p>
+
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+            {/* Live Date and Time Display */}
+            <div className="flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] sm:text-xs text-slate-800 font-mono w-fit">
+              <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                <Calendar className="h-3.5 w-3.5 text-blue-700" />
+                <span>{formattedLiveClock.datePart}</span>
+              </div>
+              <span className="text-slate-300">|</span>
+              <div className="flex items-center gap-1.5 font-medium text-slate-600">
+                <Clock className="h-3.5 w-3.5 text-slate-500" />
+                <span>{formattedLiveClock.timePart}</span>
+              </div>
+            </div>
+
+            {/* Single-Line Date Range Selector */}
+            <div className="grid grid-cols-4 sm:flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 w-full sm:w-auto font-semibold">
+              <button
+                type="button"
+                onClick={() => setDateFilter('TODAY')}
+                className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
+                  dateFilter === 'TODAY'
+                    ? 'bg-[#0B1528] text-white shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Today<span className="hidden sm:inline"> (25/11)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateFilter('YESTERDAY')}
+                className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
+                  dateFilter === 'YESTERDAY'
+                    ? 'bg-[#0B1528] text-white shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Yesterday<span className="hidden sm:inline"> (24/11)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateFilter('WEEK')}
+                className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
+                  dateFilter === 'WEEK'
+                    ? 'bg-[#0B1528] text-white shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <span className="sm:hidden">Week</span>
+                <span className="hidden sm:inline">This Week</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDateFilter('ALL')}
+                className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
+                  dateFilter === 'ALL'
+                    ? 'bg-[#0B1528] text-white shadow-xs font-bold'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                All<span className="hidden sm:inline"> Records</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-          {/* Live Date and Time Display */}
-          <div className="flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] sm:text-xs text-slate-800 font-mono w-fit">
-            <div className="flex items-center gap-1.5 font-bold text-slate-800">
-              <Calendar className="h-3.5 w-3.5 text-blue-700" />
-              <span>{formattedLiveClock.datePart}</span>
-            </div>
-            <span className="text-slate-300">|</span>
-            <div className="flex items-center gap-1.5 font-medium text-slate-600">
-              <Clock className="h-3.5 w-3.5 text-slate-500" />
-              <span>{formattedLiveClock.timePart}</span>
-            </div>
-          </div>
+        {/* Integrated Quick Actions Bar */}
+        <div className="pt-3.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider hidden sm:inline">
+            Quick Entry &amp; Ledger
+          </span>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsReceiptModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-3.5 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors cursor-pointer"
+            >
+              <Plus className="h-4 w-4 stroke-[2.5]" />
+              <span>New Receipt</span>
+            </button>
 
-          {/* Single-Line Date Range Selector */}
-          <div className="grid grid-cols-4 sm:flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 w-full sm:w-auto font-semibold">
             <button
               type="button"
-              onClick={() => setDateFilter('TODAY')}
-              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
-                dateFilter === 'TODAY'
-                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              onClick={() => setIsPaymentModalOpen(true)}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-700 px-3.5 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-600 transition-colors cursor-pointer"
             >
-              Today<span className="hidden sm:inline"> (25/11)</span>
+              <Minus className="h-4 w-4 stroke-[2.5]" />
+              <span>New Payment</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setDateFilter('YESTERDAY')}
-              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
-                dateFilter === 'YESTERDAY'
-                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+
+            <Link
+              to="/day-book"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-[#0B1528] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-700 transition-colors"
             >
-              Yesterday<span className="hidden sm:inline"> (24/11)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateFilter('WEEK')}
-              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
-                dateFilter === 'WEEK'
-                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span className="sm:hidden">Week</span>
-              <span className="hidden sm:inline">This Week</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateFilter('ALL')}
-              className={`rounded-full px-1.5 sm:px-3 py-1.5 sm:py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
-                dateFilter === 'ALL'
-                  ? 'bg-[#0B1528] text-white shadow-xs font-bold'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              All<span className="hidden sm:inline"> Records</span>
-            </button>
+              <BookOpen className="h-4 w-4" />
+              <span>View Day Book</span>
+            </Link>
           </div>
         </div>
       </div>
@@ -383,51 +419,7 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. Prominent Quick-Action Buttons */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-2xl border border-slate-200 ring-1 ring-slate-900/5 bg-white p-4 sm:p-5 shadow-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-            Accounting Actions:
-          </span>
-          <span className="text-xs text-slate-400 hidden sm:inline">&bull;</span>
-          <span className="text-xs text-slate-600 hidden sm:inline">
-            Direct ledger posting &amp; daily books
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
-          {/* New Receipt Button */}
-          <button
-            type="button"
-            onClick={() => setIsReceiptModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-emerald-700 px-3.5 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-colors cursor-pointer"
-          >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            <span>New Receipt</span>
-          </button>
-
-          {/* New Payment Button */}
-          <button
-            type="button"
-            onClick={() => setIsPaymentModalOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-700 px-3.5 sm:px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-rose-800 focus:outline-none focus:ring-2 focus:ring-rose-600 transition-colors cursor-pointer"
-          >
-            <Minus className="h-4 w-4 stroke-[2.5]" />
-            <span>New Payment</span>
-          </button>
-
-          {/* View Day Book Button */}
-          <Link
-            to="/day-book"
-            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-[#0B1528] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-700 transition-colors"
-          >
-            <BookOpen className="h-4 w-4" />
-            <span>View Day Book</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* 4. Recent Transactions Table Section */}
+      {/* 3. Recent Transactions Table Section */}
       <div className="rounded-2xl border-2 border-slate-300 bg-white shadow-sm overflow-hidden">
         {/* Table Controls: Search & Transaction Filters */}
         <div className="border-b-2 border-slate-200 bg-slate-100/90 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
