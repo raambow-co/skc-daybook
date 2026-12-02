@@ -292,7 +292,7 @@ export const ReportsPage: React.FC = () => {
 
       {/* 2. Report Selector Grid (11 Available Reports) */}
       <div className="rounded-2xl border-2 border-slate-300 bg-white p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-2 border-b border-slate-200">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider">
             <FileSpreadsheet className="h-4 w-4 text-blue-600" />
             <span>Select Financial / Operational Register (11 Comprehensive Reports)</span>

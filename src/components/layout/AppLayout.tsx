@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopHeader } from './TopHeader';
+import { MobileBottomNav } from './MobileBottomNav';
 import { SaveLoginPrompt } from '@/components/auth/SaveLoginPrompt';
 
 export const AppLayout: React.FC = () => {
@@ -41,7 +42,7 @@ export const AppLayout: React.FC = () => {
 
       {/* Main Container */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${
+        className={`flex-1 flex flex-col min-w-0 pb-16 lg:pb-0 transition-all duration-300 ease-in-out ${
           collapsed ? 'pl-0 lg:pl-20' : 'pl-0 lg:pl-64'
         }`}
       >
@@ -68,6 +69,9 @@ export const AppLayout: React.FC = () => {
           </div>
         </footer>
       </div>
+
+      {/* Mobile Bottom Dock */}
+      <MobileBottomNav onOpenMenu={() => setMobileOpen(true)} />
 
       {/* Ask to Save Login Details after signing in */}
       <SaveLoginPrompt />

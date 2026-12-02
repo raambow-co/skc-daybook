@@ -405,7 +405,7 @@ export const DashboardPage: React.FC = () => {
 
           {/* Type Filters & Items Per Page */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center rounded-full border border-slate-200/80 bg-slate-100/80 p-1 text-xs">
+            <div className="flex flex-wrap items-center gap-1 rounded-2xl sm:rounded-full border border-slate-200/80 bg-slate-100/80 p-1 text-xs">
               <span className="px-2.5 text-[11px] font-semibold text-slate-400 flex items-center gap-1">
                 <Filter className="h-3 w-3" />
                 Type:

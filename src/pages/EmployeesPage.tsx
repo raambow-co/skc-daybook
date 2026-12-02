@@ -482,7 +482,7 @@ export const EmployeesPage: React.FC = () => {
             </div>
 
             {/* Table Footer */}
-            <div className="flex items-center justify-between border-t-2 border-slate-300 px-4 py-3 text-xs text-slate-600 bg-slate-100/90">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-t-2 border-slate-300 px-4 py-3 text-xs text-slate-600 bg-slate-100/90">
               <span>
                 Showing <strong>{filteredEmployees.length}</strong> of <strong>{employees.length}</strong> staff members
               </span>

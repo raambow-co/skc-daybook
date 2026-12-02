@@ -306,9 +306,9 @@ export const SettingsPage: React.FC = () => {
       {activeTab === 'company' && (
         <form onSubmit={handleSaveCompany} className="space-y-6">
           <div className="rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
                   <Building className="h-5 w-5" />
                 </div>
                 <div>
@@ -476,9 +476,9 @@ export const SettingsPage: React.FC = () => {
         <div className="space-y-6">
           {/* Financial Parameters */}
           <form onSubmit={handleSaveFinancial} className="rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-xs space-y-6">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
                   <FileCheck className="h-5 w-5" />
                 </div>
                 <div>
@@ -638,9 +638,9 @@ export const SettingsPage: React.FC = () => {
 
           {/* Bank Accounts Registry */}
           <div className="rounded-2xl border-2 border-slate-300 bg-white p-6 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
                   <Landmark className="h-5 w-5" />
                 </div>
                 <div>
@@ -798,7 +798,7 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             {/* Add Category Input */}
-            <div className="flex items-center gap-2 max-w-md">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 max-w-md">
               <input
                 type="text"
                 value={newCategoryName}
