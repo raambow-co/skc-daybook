@@ -37,6 +37,7 @@ interface NewReceiptInput {
   recordedBy?: string;
   branch?: BranchName;
   collectionSource?: 'Office' | 'Field';
+  proofPhoto?: string;
   refNumber?: string;
   chequeStatus?: 'CLEARED' | 'PENDING' | 'BOUNCED';
   remarks?: string;
@@ -57,6 +58,7 @@ export interface NewPaymentInput {
   amount: number;
   recordedBy?: string;
   branch?: BranchName;
+  proofPhoto?: string;
   refNumber?: string;
   chequeStatus?: 'CLEARED' | 'PENDING' | 'BOUNCED';
   remarks?: string;
@@ -78,6 +80,7 @@ export interface ContraTransferInput {
   time?: string;
   recordedBy?: string;
   branch?: BranchName;
+  proofPhoto?: string;
 }
 
 interface AccountingContextType {
@@ -1024,6 +1027,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       recordedBy: recordedByStr,
       branch: input.branch || defaultEntryBranch,
       collectionSource: input.collectionSource || 'Office',
+      proofPhoto: input.proofPhoto,
       refNumber: input.refNumber?.trim() || undefined,
       remarks: input.remarks?.trim() || undefined,
     };
@@ -1080,6 +1084,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       moneyOut: Number(input.amount),
       recordedBy: recordedByStr,
       branch: input.branch || defaultEntryBranch,
+      proofPhoto: input.proofPhoto,
       refNumber: input.refNumber?.trim() || undefined,
       remarks: input.remarks?.trim() || undefined,
     };
@@ -1154,6 +1159,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       moneyOut,
       recordedBy: recordedByStr,
       branch: input.branch || defaultEntryBranch,
+      proofPhoto: input.proofPhoto,
       refNumber: input.refNumber?.trim() || undefined,
       remarks: input.remarks?.trim() || undefined,
     };

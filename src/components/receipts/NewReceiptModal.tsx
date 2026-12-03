@@ -4,6 +4,7 @@ import { useAccounting } from '@/context/AccountingContext';
 import { Customer } from '@/data/mockCustomers';
 import { Transaction } from '@/data/mockAccountingData';
 import { BranchName } from '@/data/mockEmployees';
+import { ProofPhotoUploader } from '@/components/common/ProofPhotoUploader';
 
 interface NewReceiptModalProps {
   isOpen: boolean;
@@ -49,6 +50,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
   const [recordedBy, setRecordedBy] = useState(`${activeEmployee.name} (${activeEmployee.designation})`);
   const [collectionSource, setCollectionSource] = useState<'Office' | 'Field'>('Office');
   const [branch, setBranch] = useState<BranchName>(defaultEntryBranch);
+  const [proofPhoto, setProofPhoto] = useState<string | undefined>(undefined);
 
   // Validation errors
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -107,6 +109,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
         activeEmployee.designation.toLowerCase().includes('field') ? 'Field' : 'Office'
       );
       setBranch(defaultEntryBranch);
+      setProofPhoto(undefined);
       setErrors({});
 
       if (initialCustomer) {
@@ -172,6 +175,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
       recordedBy,
       branch,
       collectionSource,
+      proofPhoto,
       refNumber: refNumber.trim() || undefined,
       remarks: remarks.trim() || undefined,
       date,
@@ -556,6 +560,13 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
               className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-blue-600 focus:outline-none"
             />
           </div>
+
+          {/* Camera / Photo Proof Upload */}
+          <ProofPhotoUploader
+            value={proofPhoto}
+            onChange={setProofPhoto}
+            label="Receipt / Cash Proof Photo (Camera or Gallery)"
+          />
         </div>
 
         {/* Footer Actions */}

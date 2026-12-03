@@ -3,6 +3,7 @@ import { X, Plus, AlertCircle, Printer, Save, AlertTriangle } from 'lucide-react
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction, MISC_SUB_ITEMS } from '@/data/mockAccountingData';
 import { BranchName } from '@/data/mockEmployees';
+import { ProofPhotoUploader } from '@/components/common/ProofPhotoUploader';
 import { formatIndianCurrency } from '@/utils/formatters';
 
 interface NewPaymentModalProps {
@@ -41,6 +42,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
   const [recordedBy, setRecordedBy] = useState(`${activeEmployee.name} (${activeEmployee.designation})`);
   const [miscItem, setMiscItem] = useState('');
   const [branch, setBranch] = useState<BranchName>(defaultEntryBranch);
+  const [proofPhoto, setProofPhoto] = useState<string | undefined>(undefined);
 
   // Custom Category State
   const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -74,6 +76,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       setRecordedBy(`${activeEmployee.name} (${activeEmployee.designation})`);
       setMiscItem('');
       setBranch(defaultEntryBranch);
+      setProofPhoto(undefined);
       setIsAddingCategory(false);
       setNewCategoryName('');
       setErrors({});
@@ -137,6 +140,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       amount: parseFloat(amount),
       recordedBy,
       branch,
+      proofPhoto,
       refNumber: refNumber.trim() || undefined,
       remarks: remarks.trim() || undefined,
       date,
@@ -466,6 +470,13 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
               className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-rose-600 focus:outline-none"
             />
           </div>
+
+          {/* Camera / Bill Photo Proof Upload */}
+          <ProofPhotoUploader
+            value={proofPhoto}
+            onChange={setProofPhoto}
+            label="Bill / Expense Proof Photo (Camera or Gallery)"
+          />
         </div>
 
         {/* Footer Actions */}

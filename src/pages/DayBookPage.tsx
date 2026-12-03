@@ -15,6 +15,7 @@ import {
   User,
   Edit2,
   Check,
+  Camera,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -23,6 +24,7 @@ import { exportToCSV } from '@/utils/csvExport';
 import { PrintDayBookModal } from '@/components/daybook/PrintDayBookModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
+import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
 
 type DatePresetType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'CUSTOM' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'RECEIPT' | 'PAYMENT';
@@ -51,6 +53,7 @@ export const DayBookPage: React.FC = () => {
 
   // Modal State
   const [isPrintDayBookOpen, setIsPrintDayBookOpen] = useState(false);
+  const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
   const [selectedReceiptDetail, setSelectedReceiptDetail] = useState<Transaction | null>(null);
   const [selectedPaymentDetail, setSelectedPaymentDetail] = useState<Transaction | null>(null);
 
@@ -805,14 +808,26 @@ export const DayBookPage: React.FC = () => {
 
                       {/* Actions */}
                       <td className="py-2.5 px-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => handleRowClick(row)}
-                          className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-                          title="View / Print Voucher Slip"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          {row.proofPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhotoTxn(row)}
+                              className="rounded-full p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
+                              title="View Uploaded Proof Photo"
+                            >
+                              <Camera className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRowClick(row)}
+                            className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                            title="View / Print Voucher Slip"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -939,6 +954,14 @@ export const DayBookPage: React.FC = () => {
       <PrintPaymentVoucherModal
         payment={selectedPaymentDetail}
         onClose={() => setSelectedPaymentDetail(null)}
+      />
+
+      {/* Proof Photo Viewer */}
+      <PhotoPreviewModal
+        photoUrl={previewPhotoTxn?.proofPhoto || null}
+        title={`${previewPhotoTxn?.customerName || 'Transaction'} — Proof Photo`}
+        subtitle={previewPhotoTxn?.receiptNumber || previewPhotoTxn?.voucherNumber || previewPhotoTxn?.id}
+        onClose={() => setPreviewPhotoTxn(null)}
       />
     </div>
   );

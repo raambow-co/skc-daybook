@@ -32,6 +32,7 @@ export interface Transaction {
   branch?: 'Eluru' | 'Chintalapudi';
   collectionSource?: 'Office' | 'Field';
   miscItem?: string;
+  proofPhoto?: string;
   refNumber?: string;
   remarks?: string;
 }

@@ -12,12 +12,14 @@ import {
   Wallet,
   Building2,
   FileText,
+  Camera,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
 import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
 import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
+import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type ModeFilterType = 'ALL' | 'Cash' | 'UPI' | 'Bank' | 'Cheque';
@@ -28,6 +30,7 @@ export const PaymentsPage: React.FC = () => {
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [selectedPaymentForPrint, setSelectedPaymentForPrint] = useState<Transaction | null>(null);
+  const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
 
   // Filters state
   const [dateFilter, setDateFilter] = useState<DateFilterType>('TODAY');
@@ -499,6 +502,16 @@ export const PaymentsPage: React.FC = () => {
                       {/* Actions */}
                       <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
+                          {p.proofPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhotoTxn(p)}
+                              className="rounded-full p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
+                              title="View Uploaded Bill Photo"
+                            >
+                              <Camera className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setSelectedPaymentForPrint(p)}
@@ -630,6 +643,14 @@ export const PaymentsPage: React.FC = () => {
       <PrintPaymentVoucherModal
         payment={selectedPaymentForPrint}
         onClose={() => setSelectedPaymentForPrint(null)}
+      />
+
+      {/* Proof Photo Viewer */}
+      <PhotoPreviewModal
+        photoUrl={previewPhotoTxn?.proofPhoto || null}
+        title={`${previewPhotoTxn?.customerName || 'Payment'} — Bill Photo`}
+        subtitle={previewPhotoTxn?.voucherNumber || previewPhotoTxn?.id}
+        onClose={() => setPreviewPhotoTxn(null)}
       />
     </div>
   );

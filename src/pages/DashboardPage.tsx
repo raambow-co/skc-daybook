@@ -14,6 +14,7 @@ import {
   ChevronRight,
   RotateCcw,
   ShieldCheck,
+  Camera,
 } from 'lucide-react';
 import { useAccounting, BranchFilter } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -22,6 +23,7 @@ import { NewReceiptModal } from '@/components/receipts/NewReceiptModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
+import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'IN' | 'OUT' | 'CASH' | 'BANK';
@@ -51,6 +53,7 @@ export const DashboardPage: React.FC = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [printReceiptTxn, setPrintReceiptTxn] = useState<Transaction | null>(null);
   const [printPaymentTxn, setPrintPaymentTxn] = useState<Transaction | null>(null);
+  const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
 
   // Filter transactions by selected date range
   const dateFilteredTransactions = useMemo(() => {
@@ -598,6 +601,17 @@ export const DashboardPage: React.FC = () => {
                               Misc: {txn.miscItem}
                             </span>
                           )}
+                          {txn.proofPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhotoTxn(txn)}
+                              className="inline-flex items-center gap-1 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-300 px-2 py-0.5 text-[9px] font-bold transition-colors cursor-pointer"
+                              title="View uploaded proof photo"
+                            >
+                              <Camera className="h-2.5 w-2.5" />
+                              <span>Photo</span>
+                            </button>
+                          )}
                         </div>
                         <div className="text-[11px] text-slate-600 truncate max-w-md font-medium mt-0.5">
                           {txn.particulars}
@@ -815,6 +829,17 @@ export const DashboardPage: React.FC = () => {
       <PrintPaymentVoucherModal
         payment={printPaymentTxn}
         onClose={() => setPrintPaymentTxn(null)}
+      />
+
+      <PhotoPreviewModal
+        photoUrl={previewPhotoTxn?.proofPhoto || null}
+        title={`${previewPhotoTxn?.customerName || 'Transaction'} — Proof Photo`}
+        subtitle={
+          previewPhotoTxn
+            ? `${previewPhotoTxn.id} • ₹${(previewPhotoTxn.moneyIn || previewPhotoTxn.moneyOut).toLocaleString('en-IN')} • By ${previewPhotoTxn.recordedBy}`
+            : undefined
+        }
+        onClose={() => setPreviewPhotoTxn(null)}
       />
     </div>
   );

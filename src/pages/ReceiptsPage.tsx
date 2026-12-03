@@ -12,12 +12,14 @@ import {
   Wallet,
   Building2,
   FileText,
+  Camera,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
 import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
 import { NewReceiptModal } from '@/components/receipts/NewReceiptModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
+import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type ModeFilterType = 'ALL' | 'Cash' | 'UPI' | 'Bank' | 'Cheque';
@@ -28,6 +30,7 @@ export const ReceiptsPage: React.FC = () => {
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [selectedReceiptForPrint, setSelectedReceiptForPrint] = useState<Transaction | null>(null);
+  const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
 
   // Filters state
   const [dateFilter, setDateFilter] = useState<DateFilterType>('TODAY');
@@ -494,6 +497,16 @@ export const ReceiptsPage: React.FC = () => {
                       {/* Actions */}
                       <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1.5">
+                          {r.proofPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhotoTxn(r)}
+                              className="rounded-full p-1.5 text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
+                              title="View Uploaded Proof Photo"
+                            >
+                              <Camera className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setSelectedReceiptForPrint(r)}
@@ -625,6 +638,14 @@ export const ReceiptsPage: React.FC = () => {
       <PrintReceiptModal
         receipt={selectedReceiptForPrint}
         onClose={() => setSelectedReceiptForPrint(null)}
+      />
+
+      {/* Proof Photo Viewer */}
+      <PhotoPreviewModal
+        photoUrl={previewPhotoTxn?.proofPhoto || null}
+        title={`${previewPhotoTxn?.customerName || 'Receipt'} — Proof Photo`}
+        subtitle={previewPhotoTxn?.receiptNumber || previewPhotoTxn?.id}
+        onClose={() => setPreviewPhotoTxn(null)}
       />
     </div>
   );
