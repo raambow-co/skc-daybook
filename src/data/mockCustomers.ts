@@ -22,6 +22,7 @@ export interface Customer {
   nomineePhone?: string;
   kycStatus: 'Verified' | 'Pending Document' | 'Under Review';
   status: 'Active' | 'Inactive';
+  branch?: 'Eluru' | 'Chintalapudi';
   subscriptions: CustomerSubscription[];
   remarks?: string;
   chitGroup?: string;

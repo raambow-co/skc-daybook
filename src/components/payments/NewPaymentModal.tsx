@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Plus, AlertCircle, Printer, Save, AlertTriangle } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
-import { Transaction } from '@/data/mockAccountingData';
+import { Transaction, MISC_SUB_ITEMS } from '@/data/mockAccountingData';
+import { BranchName } from '@/data/mockEmployees';
 import { formatIndianCurrency } from '@/utils/formatters';
 
 interface NewPaymentModalProps {
@@ -15,7 +16,16 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
   onClose,
   onSaved,
 }) => {
-  const { getNextVoucherNumber, addPayment, categories, addCategory, todayMetrics, activeEmployee } = useAccounting();
+  const {
+    getNextVoucherNumber,
+    addPayment,
+    categories,
+    addCategory,
+    todayMetrics,
+    activeEmployee,
+    activeRole,
+    defaultEntryBranch,
+  } = useAccounting();
 
   // Form Fields
   const [voucherNumber, setVoucherNumber] = useState('');
@@ -29,6 +39,8 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
   const [refNumber, setRefNumber] = useState('');
   const [remarks, setRemarks] = useState('');
   const [recordedBy, setRecordedBy] = useState(`${activeEmployee.name} (${activeEmployee.designation})`);
+  const [miscItem, setMiscItem] = useState('');
+  const [branch, setBranch] = useState<BranchName>(defaultEntryBranch);
 
   // Custom Category State
   const [isAddingCategory, setIsAddingCategory] = useState(false);
@@ -60,6 +72,8 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       setRefNumber('');
       setRemarks('');
       setRecordedBy(`${activeEmployee.name} (${activeEmployee.designation})`);
+      setMiscItem('');
+      setBranch(defaultEntryBranch);
       setIsAddingCategory(false);
       setNewCategoryName('');
       setErrors({});
@@ -117,10 +131,12 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
     const savedTxn = addPayment({
       paidTo: paidTo.trim(),
       category,
+      miscItem: category === 'Miscellaneous' && miscItem ? miscItem : undefined,
       particulars: particulars.trim(),
       paymentMode,
       amount: parseFloat(amount),
       recordedBy,
+      branch,
       refNumber: refNumber.trim() || undefined,
       remarks: remarks.trim() || undefined,
       date,
@@ -263,7 +279,10 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
 
             <select
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                if (e.target.value !== 'Miscellaneous') setMiscItem('');
+              }}
               className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 font-medium focus:border-rose-600 focus:outline-none"
             >
               {categories.map((cat) => (
@@ -272,6 +291,63 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
                 </option>
               ))}
             </select>
+
+            {/* Miscellaneous Quick Items (Petrol, Stationery, etc.) */}
+            {category === 'Miscellaneous' && (
+              <div className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-2">
+                <div className="text-[11px] font-bold text-amber-900 uppercase tracking-wide">
+                  Miscellaneous Item (Tap to Select)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {MISC_SUB_ITEMS.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => {
+                        setMiscItem(item);
+                        if (!particulars.trim() || MISC_SUB_ITEMS.some((m) => particulars === `${m} expense`)) {
+                          setParticulars(`${item} expense`);
+                        }
+                      }}
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold border transition-all cursor-pointer ${
+                        miscItem === item
+                          ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Branch Selector (Admin) or Locked Branch (Employee) */}
+          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-800">Branch:</span>
+            {activeRole === 'Admin' ? (
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white p-1 border border-slate-200 w-full sm:w-64">
+                {(['Eluru', 'Chintalapudi'] as BranchName[]).map((br) => (
+                  <button
+                    key={br}
+                    type="button"
+                    onClick={() => setBranch(br)}
+                    className={`rounded-lg py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                      branch === br
+                        ? 'bg-[#0B1528] text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {br}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 w-fit">
+                {branch} Branch
+              </span>
+            )}
           </div>
 
           {/* Description / Particulars */}

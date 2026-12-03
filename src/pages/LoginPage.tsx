@@ -192,7 +192,9 @@ export const LoginPage: React.FC = () => {
                       <Users className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                     )}
                     <span className="truncate">{acc.name}</span>
-                    <span className="text-[10px] text-slate-400">({acc.role})</span>
+                    <span className="text-[10px] text-slate-400">
+                      ({acc.role === 'Admin' ? 'Admin' : acc.branch || acc.role})
+                    </span>
                   </span>
                   <span className="font-mono text-[11px] font-bold text-blue-300 shrink-0 ml-2">
                     {acc.loginId} / {acc.password}

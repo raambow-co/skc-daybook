@@ -15,7 +15,7 @@ import {
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
-import { useAccounting } from '@/context/AccountingContext';
+import { useAccounting, BranchFilter } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
 import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
 import { NewReceiptModal } from '@/components/receipts/NewReceiptModal';
@@ -27,7 +27,15 @@ type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'IN' | 'OUT' | 'CASH' | 'BANK';
 
 export const DashboardPage: React.FC = () => {
-  const { transactions, openingCashBalance, bankAccounts } = useAccounting();
+  const {
+    transactions,
+    openingCashBalance,
+    bankAccounts,
+    activeRole,
+    selectedBranch,
+    setSelectedBranch,
+    effectiveBranch,
+  } = useAccounting();
 
   // 1. Header: Date filter state
   const [dateFilter, setDateFilter] = useState<DateFilterType>('TODAY');
@@ -191,11 +199,34 @@ export const DashboardPage: React.FC = () => {
               </span>
             </div>
             <p className="mt-0.5 text-[11px] sm:text-xs text-slate-500 font-medium">
-              Siva Kaveri Chits &bull; Main Office Cash &amp; Bank Counter Ledger
+              Siva Kaveri Chits &bull;{' '}
+              <span className="font-bold text-slate-700">
+                {effectiveBranch === 'ALL' ? 'All Branches (Eluru + Chintalapudi)' : `${effectiveBranch} Branch`}
+              </span>
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-3">
+            {/* Branch Switcher (Admin only) */}
+            {activeRole === 'Admin' && (
+              <div className="grid grid-cols-3 sm:flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 w-full sm:w-auto font-bold">
+                {(['ALL', 'Eluru', 'Chintalapudi'] as BranchFilter[]).map((br) => (
+                  <button
+                    key={br}
+                    type="button"
+                    onClick={() => setSelectedBranch(br)}
+                    className={`rounded-full px-2 sm:px-3 py-1 text-[11px] sm:text-xs whitespace-nowrap text-center transition-all cursor-pointer ${
+                      selectedBranch === br
+                        ? 'bg-blue-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {br === 'ALL' ? 'All Branches' : br}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {/* Single-Line Date Range Selector */}
             <div className="grid grid-cols-4 sm:flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100/90 p-1 w-full sm:w-auto font-semibold">
               <button
@@ -542,10 +573,33 @@ export const DashboardPage: React.FC = () => {
 
                       {/* Customer Name & Particulars */}
                       <td className="py-2.5 px-3.5 border-r border-slate-200">
-                        <div className="font-bold text-slate-900 leading-tight">
-                          {txn.customerName}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-900 leading-tight">
+                            {txn.customerName}
+                          </span>
+                          {txn.branch && (
+                            <span className="inline-block rounded-full bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">
+                              {txn.branch}
+                            </span>
+                          )}
+                          {txn.type === 'RECEIPT' && txn.collectionSource && (
+                            <span
+                              className={`inline-block rounded-full px-1.5 py-0.5 text-[9px] font-bold border ${
+                                txn.collectionSource === 'Field'
+                                  ? 'bg-teal-50 text-teal-800 border-teal-200'
+                                  : 'bg-blue-50 text-blue-800 border-blue-200'
+                              }`}
+                            >
+                              {txn.collectionSource}
+                            </span>
+                          )}
+                          {txn.type === 'PAYMENT' && txn.miscItem && (
+                            <span className="inline-block rounded-full bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 text-[9px] font-bold">
+                              Misc: {txn.miscItem}
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[11px] text-slate-600 truncate max-w-md font-medium">
+                        <div className="text-[11px] text-slate-600 truncate max-w-md font-medium mt-0.5">
                           {txn.particulars}
                         </div>
                       </td>

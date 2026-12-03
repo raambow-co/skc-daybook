@@ -3,6 +3,7 @@ import { X, Search, CheckCircle2, AlertCircle, Printer, Save } from 'lucide-reac
 import { useAccounting } from '@/context/AccountingContext';
 import { Customer } from '@/data/mockCustomers';
 import { Transaction } from '@/data/mockAccountingData';
+import { BranchName } from '@/data/mockEmployees';
 
 interface NewReceiptModalProps {
   isOpen: boolean;
@@ -17,7 +18,15 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
   onSaved,
   initialCustomer,
 }) => {
-  const { getNextReceiptNumber, addReceipt, customers, chitGroups, activeEmployee } = useAccounting();
+  const {
+    getNextReceiptNumber,
+    addReceipt,
+    customers,
+    chitGroups,
+    activeEmployee,
+    activeRole,
+    defaultEntryBranch,
+  } = useAccounting();
 
   // Form Fields
   const [receiptNumber, setReceiptNumber] = useState('');
@@ -38,6 +47,8 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
   const [refNumber, setRefNumber] = useState('');
   const [remarks, setRemarks] = useState('');
   const [recordedBy, setRecordedBy] = useState(`${activeEmployee.name} (${activeEmployee.designation})`);
+  const [collectionSource, setCollectionSource] = useState<'Office' | 'Field'>('Office');
+  const [branch, setBranch] = useState<BranchName>(defaultEntryBranch);
 
   // Validation errors
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -92,6 +103,10 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
       setRefNumber('');
       setRemarks('');
       setRecordedBy(`${activeEmployee.name} (${activeEmployee.designation})`);
+      setCollectionSource(
+        activeEmployee.designation.toLowerCase().includes('field') ? 'Field' : 'Office'
+      );
+      setBranch(defaultEntryBranch);
       setErrors({});
 
       if (initialCustomer) {
@@ -155,6 +170,8 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
       paymentMode,
       amount: parseFloat(amount),
       recordedBy,
+      branch,
+      collectionSource,
       refNumber: refNumber.trim() || undefined,
       remarks: remarks.trim() || undefined,
       date,
@@ -438,6 +455,61 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
                 <option value="NEFT / RTGS">Bank Transfer (NEFT/RTGS)</option>
                 <option value="Cheque">Cheque Deposit</option>
               </select>
+            </div>
+          </div>
+
+          {/* Money Collected Where (Office vs Field) + Branch (Admin) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Money Collected Where <span className="text-rose-600">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white p-1 border border-slate-200">
+                {(['Office', 'Field'] as const).map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => setCollectionSource(src)}
+                    className={`rounded-lg py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                      collectionSource === src
+                        ? src === 'Field'
+                          ? 'bg-teal-600 text-white shadow-xs'
+                          : 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    In {src}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Branch
+              </label>
+              {activeRole === 'Admin' ? (
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white p-1 border border-slate-200">
+                  {(['Eluru', 'Chintalapudi'] as BranchName[]).map((br) => (
+                    <button
+                      key={br}
+                      type="button"
+                      onClick={() => setBranch(br)}
+                      className={`rounded-lg py-1.5 text-xs font-bold transition-all cursor-pointer ${
+                        branch === br
+                          ? 'bg-[#0B1528] text-white shadow-xs'
+                          : 'text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {br}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+                  {branch} Branch
+                </div>
+              )}
             </div>
           </div>
 

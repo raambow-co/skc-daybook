@@ -1,4 +1,5 @@
 export type EmployeeRole = 'Admin' | 'Accountant' | 'Employee';
+export type BranchName = 'Eluru' | 'Chintalapudi';
 
 export interface Employee {
   id: string; // e.g. "EMP-001"
@@ -7,6 +8,7 @@ export interface Employee {
   email?: string;
   designation: string; // e.g. "Branch Manager", "Senior Accountant", "Cashier & Counter Executive"
   role: EmployeeRole;
+  branch?: BranchName | 'All Branches';
   loginId?: string;
   password?: string;
   joiningDate: string; // YYYY-MM-DD
@@ -21,6 +23,7 @@ export interface ActivityLogEntry {
   date: string;
   time: string;
   employeeName: string;
+  branch?: BranchName;
   action: 'CREATE' | 'UPDATE' | 'DEACTIVATE' | 'ACTIVATE' | 'SETTINGS_CHANGE' | 'CONTRA_TRANSFER';
   module: 'Receipts' | 'Payments' | 'Customers' | 'Chit Groups' | 'Bank Book' | 'Employees' | 'Settings';
   refNumber: string;
@@ -83,78 +86,73 @@ export const MOCK_EMPLOYEES: Employee[] = [
     email: 'narendra.varma@sivakaverichits.com',
     designation: 'Admin',
     role: 'Admin',
+    branch: 'All Branches',
     loginId: 'admin',
     password: 'admin123',
     joiningDate: '2024-04-01',
     status: 'Active',
-    address: 'Flat 402, Sri Residency, Gajuwaka, Visakhapatnam',
-    notes: 'Overall branch executive & authorized signatory',
+    address: 'Head Office, Eluru & Chintalapudi',
+    notes: 'Overall administrator for Eluru & Chintalapudi branches',
   },
   {
     id: 'EMP-002',
-    name: 'P. Venugopal',
-    phone: '9440122334',
-    email: 'venu.p@sivakaverichits.com',
-    designation: 'Senior Accountant',
-    role: 'Accountant',
-    joiningDate: '2024-06-15',
-    status: 'Active',
-    address: 'D.No: 8-19-3, Srinagar, Gajuwaka, Visakhapatnam',
-    notes: 'Manages ledger books, bank reconciliations & filings',
-  },
-  {
-    id: 'EMP-003',
     name: 'S. Murthy',
     phone: '9866033445',
     email: 'murthy.s@sivakaverichits.com',
-    designation: 'Cashier & Counter Executive',
+    designation: 'Eluru Branch Staff',
     role: 'Employee',
+    branch: 'Eluru',
     loginId: 'emp1',
     password: 'emp123',
     joiningDate: '2025-01-10',
     status: 'Active',
-    address: 'D.No: 15-4-12, Old Post Office Road, Visakhapatnam',
-    notes: 'Counter collections, voucher entries & cash vault tally',
+    address: 'Eluru Main Road, Eluru',
+    notes: 'Eluru branch collections & cashflow',
   },
   {
-    id: 'EMP-004',
+    id: 'EMP-003',
     name: 'B. Ravi Teja',
     phone: '9701144556',
     email: 'ravi.b@sivakaverichits.com',
-    designation: 'Field Collection Agent',
+    designation: 'Eluru Field Staff',
     role: 'Employee',
+    branch: 'Eluru',
     loginId: 'emp2',
     password: 'emp123',
     joiningDate: '2025-05-20',
     status: 'Active',
-    address: 'D.No: 3-88, Pedagantyada, Visakhapatnam',
-    notes: 'Door-to-door subscriber collections in Gajuwaka industrial zone',
+    address: 'Eluru Town, Eluru',
+    notes: 'Eluru branch field collections',
   },
   {
-    id: 'EMP-005',
+    id: 'EMP-004',
     name: 'M. Appala Raju',
     phone: '9989055667',
     email: 'raju.m@sivakaverichits.com',
-    designation: 'Field Collection Agent',
+    designation: 'Chintalapudi Branch Staff',
     role: 'Employee',
+    branch: 'Chintalapudi',
     loginId: 'emp3',
     password: 'emp123',
     joiningDate: '2025-08-01',
     status: 'Active',
-    address: 'D.No: 1-45, Kurmannapalem, Visakhapatnam',
-    notes: 'Steel Plant & Kurmannapalem route collector',
+    address: 'Main Bazaar, Chintalapudi',
+    notes: 'Chintalapudi branch collections & cashflow',
   },
   {
-    id: 'EMP-006',
-    name: 'N. Chaitanya',
+    id: 'EMP-005',
+    name: 'K. Suresh Babu',
     phone: '9490166778',
-    email: 'chaitanya.n@sivakaverichits.com',
-    designation: 'Assistant Accountant',
-    role: 'Accountant',
-    joiningDate: '2025-02-14',
-    status: 'Inactive',
-    address: 'Plot 48, Kurmannapalem, Visakhapatnam',
-    notes: 'On extended personal leave (Account deactivated)',
+    email: 'suresh.k@sivakaverichits.com',
+    designation: 'Chintalapudi Field Staff',
+    role: 'Employee',
+    branch: 'Chintalapudi',
+    loginId: 'emp4',
+    password: 'emp123',
+    joiningDate: '2025-09-15',
+    status: 'Active',
+    address: 'Chintalapudi Mandal, Chintalapudi',
+    notes: 'Chintalapudi branch field collections',
   },
 ];
 

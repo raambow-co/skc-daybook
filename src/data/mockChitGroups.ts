@@ -22,6 +22,7 @@ export interface ChitGroup {
   monthlyDueDate: number;
   regRefNumber: string;
   status: 'Active' | 'Upcoming' | 'Completed';
+  branch?: 'Eluru' | 'Chintalapudi';
   remarks?: string;
   tickets: ChitTicket[];
 }

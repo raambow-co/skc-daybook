@@ -29,6 +29,9 @@ export interface Transaction {
   targetBankAccountId?: string;
   chequeStatus?: 'CLEARED' | 'PENDING' | 'BOUNCED';
   recordedBy: string;
+  branch?: 'Eluru' | 'Chintalapudi';
+  collectionSource?: 'Office' | 'Field';
+  miscItem?: string;
   refNumber?: string;
   remarks?: string;
 }
@@ -74,8 +77,10 @@ export const TOTAL_BANK_BALANCE = DEFAULT_BANK_ACCOUNTS.reduce(
 );
 
 export const DEFAULT_EXPENSE_CATEGORIES = [
-  'Office Expenses',
+  'Miscellaneous',
+  'Petrol',
   'Stationery',
+  'Office Expenses',
   'Market Expenses',
   'Employee Salaries',
   'Electricity',
@@ -83,7 +88,15 @@ export const DEFAULT_EXPENSE_CATEGORIES = [
   'Travel Expenses',
   'Maintenance',
   'Chit Prize Payout',
-  'Miscellaneous',
+];
+
+export const MISC_SUB_ITEMS = [
+  'Petrol',
+  'Stationery',
+  'Tea & Snacks',
+  'Printing & Xerox',
+  'Courier & Postage',
+  'Other Miscellaneous',
 ];
 
 export const MOCK_TRANSACTIONS: Transaction[] = [];

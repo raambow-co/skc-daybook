@@ -15,7 +15,7 @@ import {
   LogOut,
 } from 'lucide-react';
 import { navItems } from './Sidebar';
-import { useAccounting } from '@/context/AccountingContext';
+import { useAccounting, BranchFilter } from '@/context/AccountingContext';
 import { EmployeeRole } from '@/data/mockEmployees';
 import { Customer } from '@/data/mockCustomers';
 import { ChitGroup } from '@/data/mockChitGroups';
@@ -34,8 +34,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const {
     activeRole,
     activeEmployee,
+    selectedBranch,
+    setSelectedBranch,
+    effectiveBranch,
     logout,
-    companySettings,
     customers,
     chitGroups,
     transactions,
@@ -337,13 +339,30 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </div>
 
-        {/* Fiscal Year & Branch Badge */}
-        <div className="hidden xl:flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50/80 px-3 py-1.5 text-xs text-slate-600">
-          <Building className="h-3.5 w-3.5 text-slate-400" />
-          <span className="font-semibold text-slate-800">{companySettings.financialYear}</span>
-          <span className="text-slate-300">|</span>
-          <span className="truncate max-w-[120px]">{companySettings.branch.split('-')[0].trim()}</span>
-        </div>
+        {/* Branch Switcher (Admin) or Locked Branch Badge (Employees) */}
+        {activeRole === 'Admin' ? (
+          <div className="hidden md:flex items-center rounded-full border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+            {(['ALL', 'Eluru', 'Chintalapudi'] as BranchFilter[]).map((br) => (
+              <button
+                key={br}
+                type="button"
+                onClick={() => setSelectedBranch(br)}
+                className={`rounded-full px-2.5 py-1 transition-all cursor-pointer ${
+                  selectedBranch === br
+                    ? 'bg-[#0B1528] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {br === 'ALL' ? 'All Branches' : br}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+            <Building className="h-3.5 w-3.5 text-emerald-600" />
+            <span>{effectiveBranch} Branch</span>
+          </div>
+        )}
 
         {/* Notifications */}
         <button

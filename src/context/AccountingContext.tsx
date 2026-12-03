@@ -12,6 +12,7 @@ import { ChitGroup, ChitTicket, MOCK_CHIT_GROUPS_DETAILED } from '@/data/mockChi
 import {
   Employee,
   EmployeeRole,
+  BranchName,
   CompanySettings,
   FinancialSettings,
   ActivityLogEntry,
@@ -20,6 +21,8 @@ import {
   DEFAULT_COMPANY_SETTINGS,
   DEFAULT_FINANCIAL_SETTINGS,
 } from '@/data/mockEmployees';
+
+export type BranchFilter = 'ALL' | 'Eluru' | 'Chintalapudi';
 
 interface NewReceiptInput {
   customerName: string;
@@ -32,6 +35,8 @@ interface NewReceiptInput {
   bankAccountName?: string;
   amount: number;
   recordedBy?: string;
+  branch?: BranchName;
+  collectionSource?: 'Office' | 'Field';
   refNumber?: string;
   chequeStatus?: 'CLEARED' | 'PENDING' | 'BOUNCED';
   remarks?: string;
@@ -42,6 +47,7 @@ interface NewReceiptInput {
 export interface NewPaymentInput {
   paidTo: string;
   category: string;
+  miscItem?: string;
   particulars: string;
   chitGroup?: string;
   ticketNumber?: string;
@@ -50,6 +56,7 @@ export interface NewPaymentInput {
   bankAccountName?: string;
   amount: number;
   recordedBy?: string;
+  branch?: BranchName;
   refNumber?: string;
   chequeStatus?: 'CLEARED' | 'PENDING' | 'BOUNCED';
   remarks?: string;
@@ -70,6 +77,7 @@ export interface ContraTransferInput {
   date?: string;
   time?: string;
   recordedBy?: string;
+  branch?: BranchName;
 }
 
 interface AccountingContextType {
@@ -84,6 +92,10 @@ interface AccountingContextType {
   activityLogs: ActivityLogEntry[];
   activeRole: EmployeeRole;
   activeEmployee: Employee;
+  selectedBranch: BranchFilter;
+  setSelectedBranch: (branch: BranchFilter) => void;
+  effectiveBranch: BranchFilter;
+  defaultEntryBranch: BranchName;
   isAuthenticated: boolean;
   showSaveLoginPrompt: boolean;
   openingCashBalance: number;
@@ -138,12 +150,12 @@ interface AccountingContextType {
 }
 
 const STORAGE_KEY = 'skc_accounting_transactions_v4';
-const CATEGORIES_KEY = 'skc_expense_categories_v3';
+const CATEGORIES_KEY = 'skc_expense_categories_v4';
 const OPENING_CASH_KEY = 'skc_opening_cash_v3';
 const BANK_ACCOUNTS_KEY = 'skc_bank_accounts_v3';
 const CUSTOMERS_KEY = 'skc_customers_v3';
 const CHIT_GROUPS_KEY = 'skc_chit_groups_v3';
-const EMPLOYEES_KEY = 'skc_employees_v3';
+const EMPLOYEES_KEY = 'skc_employees_v4';
 const COMPANY_SETTINGS_KEY = 'skc_company_settings_v3';
 const FINANCIAL_SETTINGS_KEY = 'skc_financial_settings_v3';
 const ACTIVITY_LOGS_KEY = 'skc_activity_logs_v3';
@@ -358,6 +370,23 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       // ignore
     }
   };
+
+  // Admin branch filter ('ALL' | 'Eluru' | 'Chintalapudi'). Employees are strictly locked to their assigned branch.
+  const [selectedBranch, setSelectedBranch] = useState<BranchFilter>('ALL');
+
+  const effectiveBranch: BranchFilter = useMemo(() => {
+    if (activeRole === 'Admin') {
+      return selectedBranch;
+    }
+    return activeEmployee.branch === 'Chintalapudi' ? 'Chintalapudi' : 'Eluru';
+  }, [activeRole, selectedBranch, activeEmployee.branch]);
+
+  const defaultEntryBranch: BranchName = useMemo(() => {
+    if (activeRole === 'Admin') {
+      return selectedBranch === 'Chintalapudi' ? 'Chintalapudi' : 'Eluru';
+    }
+    return activeEmployee.branch === 'Chintalapudi' ? 'Chintalapudi' : 'Eluru';
+  }, [activeRole, selectedBranch, activeEmployee.branch]);
 
   const login = (role: EmployeeRole, employee?: Employee, remember: boolean = false) => {
     setActiveRoleState(role);
@@ -595,6 +624,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const newCustomer: Customer = {
       ...data,
       id: newId,
+      branch: data.branch || defaultEntryBranch,
       chitGroup: primarySub?.chitGroup || data.chitGroup,
       ticketNumber: primarySub?.ticketNumber || data.ticketNumber,
       monthlyInstallment: primarySub?.monthlyInstallment || data.monthlyInstallment,
@@ -672,6 +702,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const newGroup: ChitGroup = {
       ...groupInput,
       id: nextId,
+      branch: groupInput.branch || defaultEntryBranch,
       tickets,
     };
 
@@ -991,6 +1022,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       moneyIn: Number(input.amount),
       moneyOut: 0,
       recordedBy: recordedByStr,
+      branch: input.branch || defaultEntryBranch,
+      collectionSource: input.collectionSource || 'Office',
       refNumber: input.refNumber?.trim() || undefined,
       remarks: input.remarks?.trim() || undefined,
     };
@@ -999,10 +1032,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     logActivity({
       employeeName: recordedByStr,
+      branch: newTxn.branch,
       action: 'CREATE',
       module: 'Receipts',
       refNumber: nextReceiptNum,
-      description: `Received ₹${newTxn.moneyIn.toLocaleString('en-IN')} ${newTxn.paymentMode} collection from ${newTxn.customerName} (${newTxn.particulars})`,
+      description: `[${newTxn.branch} • ${newTxn.collectionSource}] Received ₹${newTxn.moneyIn.toLocaleString('en-IN')} ${newTxn.paymentMode} from ${newTxn.customerName} (${newTxn.particulars})`,
     });
 
     return newTxn;
@@ -1036,6 +1070,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       chitGroup: input.chitGroup || '-',
       ticketNumber: input.ticketNumber || '-',
       category: input.category || 'Office Expenses',
+      miscItem: input.miscItem,
       paymentMode: input.paymentMode,
       bankAccountId: input.bankAccountId || (input.paymentMode !== 'Cash' ? 'BANK-01' : undefined),
       bankAccountName: input.bankAccountName || (input.paymentMode !== 'Cash' ? 'SBI - **** 4892' : undefined),
@@ -1044,6 +1079,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       moneyIn: 0,
       moneyOut: Number(input.amount),
       recordedBy: recordedByStr,
+      branch: input.branch || defaultEntryBranch,
       refNumber: input.refNumber?.trim() || undefined,
       remarks: input.remarks?.trim() || undefined,
     };
@@ -1052,10 +1088,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     logActivity({
       employeeName: recordedByStr,
+      branch: newTxn.branch,
       action: 'CREATE',
       module: 'Payments',
       refNumber: nextVoucherNum,
-      description: `Issued ₹${newTxn.moneyOut.toLocaleString('en-IN')} payment voucher to ${newTxn.customerName} for ${newTxn.particulars}`,
+      description: `[${newTxn.branch}] Issued ₹${newTxn.moneyOut.toLocaleString('en-IN')} (${newTxn.category}${newTxn.miscItem ? ` - ${newTxn.miscItem}` : ''}) to ${newTxn.customerName}`,
     });
 
     return newTxn;
@@ -1116,6 +1153,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       moneyIn,
       moneyOut,
       recordedBy: recordedByStr,
+      branch: input.branch || defaultEntryBranch,
       refNumber: input.refNumber?.trim() || undefined,
       remarks: input.remarks?.trim() || undefined,
     };
@@ -1158,6 +1196,28 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     localStorage.removeItem(DEMO_ROLE_KEY);
   };
 
+  // Strict branch isolation: Admin sees selectedBranch ('ALL' | 'Eluru' | 'Chintalapudi');
+  // Employees ONLY see their own branch ('Eluru' or 'Chintalapudi').
+  const visibleTransactions = useMemo(() => {
+    if (effectiveBranch === 'ALL') return transactions;
+    return transactions.filter((t) => (t.branch || 'Eluru') === effectiveBranch);
+  }, [transactions, effectiveBranch]);
+
+  const visibleCustomers = useMemo(() => {
+    if (effectiveBranch === 'ALL') return customers;
+    return customers.filter((c) => (c.branch || 'Eluru') === effectiveBranch);
+  }, [customers, effectiveBranch]);
+
+  const visibleChitGroups = useMemo(() => {
+    if (effectiveBranch === 'ALL') return chitGroups;
+    return chitGroups.filter((g) => (g.branch || 'Eluru') === effectiveBranch);
+  }, [chitGroups, effectiveBranch]);
+
+  const visibleActivityLogs = useMemo(() => {
+    if (effectiveBranch === 'ALL') return activityLogs;
+    return activityLogs.filter((l) => (l.branch || 'Eluru') === effectiveBranch);
+  }, [activityLogs, effectiveBranch]);
+
   // Real-time financial metrics for today
   const todayMetrics = useMemo(() => {
     let totalCollections = 0;
@@ -1176,7 +1236,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     let totalBankReceipts = 0;
     let totalBankPayments = 0;
 
-    transactions.forEach((txn) => {
+    visibleTransactions.forEach((txn) => {
       const isCleared = txn.chequeStatus !== 'PENDING' && txn.chequeStatus !== 'BOUNCED';
 
       if (txn.date === TODAY_STR) {
@@ -1234,24 +1294,28 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       totalBankReceipts,
       totalBankPayments,
     };
-  }, [transactions, openingCashBalance, bankAccounts]);
+  }, [visibleTransactions, openingCashBalance, bankAccounts]);
 
   return (
     <AccountingContext.Provider
       value={{
-        transactions,
+        transactions: visibleTransactions,
         categories,
         bankAccounts,
-        customers,
-        chitGroups,
+        customers: visibleCustomers,
+        chitGroups: visibleChitGroups,
         employees,
         companySettings,
         financialSettings,
-        activityLogs,
+        activityLogs: visibleActivityLogs,
         activeRole,
         setActiveRole,
         activeEmployee,
         setActiveEmployee,
+        selectedBranch,
+        setSelectedBranch,
+        effectiveBranch,
+        defaultEntryBranch,
         isAuthenticated,
         showSaveLoginPrompt,
         login,
