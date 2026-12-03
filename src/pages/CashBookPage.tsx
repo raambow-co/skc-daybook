@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
-import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+import { formatIndianCurrency, formatDateToIndian, getTodayISO, getYesterdayISO, getShortDateDDMM } from '@/utils/formatters';
 import { exportToCSV } from '@/utils/csvExport';
 import { PrintCashBookModal } from '@/components/cashbook/PrintCashBookModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
@@ -35,8 +35,8 @@ export const CashBookPage: React.FC = () => {
 
   // Filters State
   const [datePreset, setDatePreset] = useState<DatePresetType>('TODAY');
-  const [customStartDate, setCustomStartDate] = useState('2026-11-25');
-  const [customEndDate, setCustomEndDate] = useState('2026-11-25');
+  const [customStartDate, setCustomStartDate] = useState(() => getTodayISO());
+  const [customEndDate, setCustomEndDate] = useState(() => getTodayISO());
   const [searchQuery, setSearchQuery] = useState('');
 
   // Pagination State
@@ -66,14 +66,21 @@ export const CashBookPage: React.FC = () => {
 
   // Determine active date boundaries
   const dateRange = useMemo(() => {
+    const todayIso = getTodayISO();
+    const yesterdayIso = getYesterdayISO();
     if (datePreset === 'TODAY') {
-      return { start: '2026-11-25', end: '2026-11-25', label: 'Today (25/11/2026)' };
+      return { start: todayIso, end: todayIso, label: `Today (${formatDateToIndian(todayIso)})` };
     }
     if (datePreset === 'YESTERDAY') {
-      return { start: '2026-11-24', end: '2026-11-24', label: 'Yesterday (24/11/2026)' };
+      return { start: yesterdayIso, end: yesterdayIso, label: `Yesterday (${formatDateToIndian(yesterdayIso)})` };
     }
     if (datePreset === 'MONTH') {
-      return { start: '2026-11-01', end: '2026-11-30', label: 'This Month (November 2026)' };
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const lastDay = new Date(yyyy, now.getMonth() + 1, 0).getDate();
+      const monthLabel = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+      return { start: `${yyyy}-${mm}-01`, end: `${yyyy}-${mm}-${String(lastDay).padStart(2, '0')}`, label: `This Month (${monthLabel})` };
     }
     return {
       start: customStartDate,
@@ -202,7 +209,7 @@ export const CashBookPage: React.FC = () => {
       r.recordedBy,
     ]);
 
-    exportToCSV(`CashBook_${datePreset.toLowerCase()}_2026-11-25`, headers, rows);
+    exportToCSV(`CashBook_${datePreset.toLowerCase()}_${getTodayISO()}`, headers, rows);
   };
 
   const handleRowClick = (row: Transaction) => {
@@ -417,7 +424,7 @@ export const CashBookPage: React.FC = () => {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Today (25/11)
+                Today ({getShortDateDDMM(getTodayISO())})
               </button>
               <button
                 type="button"
@@ -428,7 +435,7 @@ export const CashBookPage: React.FC = () => {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Yesterday (24/11)
+                Yesterday ({getShortDateDDMM(getYesterdayISO())})
               </button>
               <button
                 type="button"

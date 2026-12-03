@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useAccounting, BranchFilter } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
-import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+import { formatIndianCurrency, formatDateToIndian, getTodayISO, getYesterdayISO, getShortDateDDMM } from '@/utils/formatters';
 import { NewReceiptModal } from '@/components/receipts/NewReceiptModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
@@ -56,21 +56,27 @@ export const DashboardPage: React.FC = () => {
   const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
 
   // Filter transactions by selected date range
+  const todayISO = getTodayISO();
+  const yesterdayISO = getYesterdayISO();
+
   const dateFilteredTransactions = useMemo(() => {
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const weekCutoff = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, '0')}-${String(weekAgo.getDate()).padStart(2, '0')}`;
+
     return transactions.filter((txn) => {
       if (dateFilter === 'TODAY') {
-        return txn.date === '2026-11-25';
+        return txn.date === todayISO;
       }
       if (dateFilter === 'YESTERDAY') {
-        return txn.date === '2026-11-24';
+        return txn.date === yesterdayISO;
       }
       if (dateFilter === 'WEEK') {
-        // Last 7 days in our mock dataset (from 2026-11-20 to 2026-11-26)
-        return txn.date >= '2026-11-20';
+        return txn.date >= weekCutoff;
       }
       return true; // ALL
     });
-  }, [transactions, dateFilter]);
+  }, [transactions, dateFilter, todayISO, yesterdayISO]);
 
   // 2. Financial Summary Cards Calculations (Consistent Financial Math)
   const financialSummary = useMemo(() => {
@@ -241,7 +247,7 @@ export const DashboardPage: React.FC = () => {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Today<span className="hidden sm:inline"> (25/11)</span>
+                Today<span className="hidden sm:inline"> ({getShortDateDDMM(todayISO)})</span>
               </button>
               <button
                 type="button"
@@ -252,7 +258,7 @@ export const DashboardPage: React.FC = () => {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Yesterday<span className="hidden sm:inline"> (24/11)</span>
+                Yesterday<span className="hidden sm:inline"> ({getShortDateDDMM(yesterdayISO)})</span>
               </button>
               <button
                 type="button"

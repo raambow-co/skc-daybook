@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, UserPlus, AlertCircle, Save, CheckCircle2, ShieldCheck, Phone, MapPin, UserCheck } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Customer } from '@/data/mockCustomers';
+import { getTodayISO } from '@/utils/formatters';
 
 interface AddCustomerModalProps {
   isOpen: boolean;
@@ -29,7 +30,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   const [city, setCity] = useState('Visakhapatnam');
   const [district, setDistrict] = useState('Visakhapatnam');
   const [pinCode, setPinCode] = useState('530026');
-  const [registrationDate, setRegistrationDate] = useState('2026-11-25');
+  const [registrationDate, setRegistrationDate] = useState(() => getTodayISO());
 
   // Nominee states
   const [nomineeName, setNomineeName] = useState('');
@@ -123,7 +124,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
         setCity('Visakhapatnam');
         setDistrict('Visakhapatnam');
         setPinCode('530026');
-        setRegistrationDate('2026-11-25');
+        setRegistrationDate(getTodayISO());
 
         setNomineeName('');
         setNomineeRelation('Spouse');

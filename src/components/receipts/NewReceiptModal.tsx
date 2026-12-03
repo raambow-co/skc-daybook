@@ -5,6 +5,7 @@ import { Customer } from '@/data/mockCustomers';
 import { Transaction } from '@/data/mockAccountingData';
 import { BranchName } from '@/data/mockEmployees';
 import { ProofPhotoUploader } from '@/components/common/ProofPhotoUploader';
+import { getTodayISO } from '@/utils/formatters';
 
 interface NewReceiptModalProps {
   isOpen: boolean;
@@ -31,7 +32,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
 
   // Form Fields
   const [receiptNumber, setReceiptNumber] = useState('');
-  const [date, setDate] = useState('2026-11-25');
+  const [date, setDate] = useState(() => getTodayISO());
   const [time, setTime] = useState('');
   
   // Customer selection
@@ -84,7 +85,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setReceiptNumber(getNextReceiptNumber());
-      setDate('2026-11-25');
+      setDate(getTodayISO());
       
       const now = new Date();
       let hours = now.getHours();

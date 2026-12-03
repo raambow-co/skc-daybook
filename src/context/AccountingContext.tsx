@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import { getTodayISO } from '@/utils/formatters';
 import {
   MOCK_TRANSACTIONS,
   BASE_OPENING_CASH,
@@ -166,7 +167,7 @@ const DEMO_ROLE_KEY = 'skc_demo_role_v3';
 const AUTH_SESSION_KEY = 'skc_is_authenticated_v1';
 const AUTH_EMP_ID_KEY = 'skc_auth_employee_id_v1';
 const SAVED_AUTH_KEY = 'skc_saved_auth_v1';
-const TODAY_STR = '2026-11-25';
+const TODAY_STR = getTodayISO();
 
 const AccountingContext = createContext<AccountingContextType | undefined>(undefined);
 

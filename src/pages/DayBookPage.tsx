@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
-import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+import { formatIndianCurrency, formatDateToIndian, getTodayISO, getYesterdayISO, getShortDateDDMM } from '@/utils/formatters';
 import { exportToCSV } from '@/utils/csvExport';
 import { PrintDayBookModal } from '@/components/daybook/PrintDayBookModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
@@ -40,8 +40,8 @@ export const DayBookPage: React.FC = () => {
 
   // Filters State
   const [datePreset, setDatePreset] = useState<DatePresetType>('TODAY');
-  const [customStartDate, setCustomStartDate] = useState('2026-11-25');
-  const [customEndDate, setCustomEndDate] = useState('2026-11-25');
+  const [customStartDate, setCustomStartDate] = useState(() => getTodayISO());
+  const [customEndDate, setCustomEndDate] = useState(() => getTodayISO());
   const [typeFilter, setTypeFilter] = useState<TxnTypeFilter>('ALL');
   const [modeFilter, setModeFilter] = useState<ModeFilterType>('ALL');
   const [employeeFilter, setEmployeeFilter] = useState<string>('ALL');
@@ -63,10 +63,16 @@ export const DayBookPage: React.FC = () => {
 
   // 1. Filter transactions by date period first
   const dateScopedTransactions = useMemo(() => {
+    const todayIso = getTodayISO();
+    const yesterdayIso = getYesterdayISO();
+    const weekDate = new Date();
+    weekDate.setDate(weekDate.getDate() - 6);
+    const weekCutoffIso = `${weekDate.getFullYear()}-${String(weekDate.getMonth() + 1).padStart(2, '0')}-${String(weekDate.getDate()).padStart(2, '0')}`;
+
     return transactions.filter((t) => {
-      if (datePreset === 'TODAY') return t.date === '2026-11-25';
-      if (datePreset === 'YESTERDAY') return t.date === '2026-11-24';
-      if (datePreset === 'WEEK') return t.date >= '2026-11-20';
+      if (datePreset === 'TODAY') return t.date === todayIso;
+      if (datePreset === 'YESTERDAY') return t.date === yesterdayIso;
+      if (datePreset === 'WEEK') return t.date >= weekCutoffIso;
       if (datePreset === 'CUSTOM') {
         return t.date >= customStartDate && t.date <= customEndDate;
       }
@@ -202,8 +208,8 @@ export const DayBookPage: React.FC = () => {
   }, [filteredRows, currentPage, itemsPerPage]);
 
   const activeDateLabel = useMemo(() => {
-    if (datePreset === 'TODAY') return 'Today (25/11/2026)';
-    if (datePreset === 'YESTERDAY') return 'Yesterday (24/11/2026)';
+    if (datePreset === 'TODAY') return `Today (${formatDateToIndian(getTodayISO())})`;
+    if (datePreset === 'YESTERDAY') return `Yesterday (${formatDateToIndian(getYesterdayISO())})`;
     if (datePreset === 'WEEK') return 'Past 7 Days';
     if (datePreset === 'CUSTOM') return `${formatDateToIndian(customStartDate)} to ${formatDateToIndian(customEndDate)}`;
     return 'All Dates Recorded';
@@ -245,7 +251,7 @@ export const DayBookPage: React.FC = () => {
       r.recordedBy,
     ]);
 
-    exportToCSV(`DayBook_${datePreset.toLowerCase()}_2026-11-25`, headers, rows);
+    exportToCSV(`DayBook_${datePreset.toLowerCase()}_${getTodayISO()}`, headers, rows);
   };
 
   const handleRowClick = (row: Transaction) => {
@@ -460,7 +466,7 @@ export const DayBookPage: React.FC = () => {
                   : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              Today (25/11)
+              Today ({getShortDateDDMM(getTodayISO())})
             </button>
             <button
               type="button"
@@ -471,7 +477,7 @@ export const DayBookPage: React.FC = () => {
                   : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
-              Yesterday (24/11)
+              Yesterday ({getShortDateDDMM(getYesterdayISO())})
             </button>
             <button
               type="button"

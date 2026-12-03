@@ -13,6 +13,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
+import { getTodayISO } from '@/utils/formatters';
 import { Employee, EmployeeRole } from '@/data/mockEmployees';
 
 interface AddEmployeeModalProps {
@@ -48,7 +49,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
   const [customDesignation, setCustomDesignation] = useState('');
   const [isCustomDesig, setIsCustomDesig] = useState(false);
   const [role, setRole] = useState<EmployeeRole>('Employee');
-  const [joiningDate, setJoiningDate] = useState('2026-11-25');
+  const [joiningDate, setJoiningDate] = useState(() => getTodayISO());
   const [status, setStatus] = useState<'Active' | 'Inactive'>('Active');
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
@@ -98,7 +99,7 @@ export const AddEmployeeModal: React.FC<AddEmployeeModalProps> = ({
         setIsCustomDesig(false);
         setCustomDesignation('');
         setRole('Employee');
-        setJoiningDate('2026-11-25');
+        setJoiningDate(getTodayISO());
         setStatus('Active');
         setAddress('');
         setNotes('');

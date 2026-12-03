@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
-import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+import { formatIndianCurrency, formatDateToIndian, getTodayISO, getYesterdayISO } from '@/utils/formatters';
 import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
 import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
@@ -47,10 +47,16 @@ export const PaymentsPage: React.FC = () => {
 
   // Apply Date Filter
   const dateFilteredPayments = useMemo(() => {
+    const todayISO = getTodayISO();
+    const yesterdayISO = getYesterdayISO();
+    const weekAgo = new Date();
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const weekCutoff = `${weekAgo.getFullYear()}-${String(weekAgo.getMonth() + 1).padStart(2, '0')}-${String(weekAgo.getDate()).padStart(2, '0')}`;
+
     return allPayments.filter((p) => {
-      if (dateFilter === 'TODAY') return p.date === '2026-11-25';
-      if (dateFilter === 'YESTERDAY') return p.date === '2026-11-24';
-      if (dateFilter === 'WEEK') return p.date >= '2026-11-20';
+      if (dateFilter === 'TODAY') return p.date === todayISO;
+      if (dateFilter === 'YESTERDAY') return p.date === yesterdayISO;
+      if (dateFilter === 'WEEK') return p.date >= weekCutoff;
       return true;
     });
   }, [allPayments, dateFilter]);

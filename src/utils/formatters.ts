@@ -42,3 +42,26 @@ export const formatTimeTo12Hour = (dateInput: string | Date): string => {
 
   return `${formattedHours}:${minutes} ${ampm}`;
 };
+
+export const getTodayISO = (): string => {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+export const getYesterdayISO = (): string => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+export const getShortDateDDMM = (isoDate: string): string => {
+  const parts = isoDate.split('-');
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}`;
+  return isoDate;
+};

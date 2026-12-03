@@ -4,7 +4,7 @@ import { useAccounting } from '@/context/AccountingContext';
 import { Transaction, MISC_SUB_ITEMS } from '@/data/mockAccountingData';
 import { BranchName } from '@/data/mockEmployees';
 import { ProofPhotoUploader } from '@/components/common/ProofPhotoUploader';
-import { formatIndianCurrency } from '@/utils/formatters';
+import { formatIndianCurrency, getTodayISO } from '@/utils/formatters';
 
 interface NewPaymentModalProps {
   isOpen: boolean;
@@ -30,7 +30,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
 
   // Form Fields
   const [voucherNumber, setVoucherNumber] = useState('');
-  const [date, setDate] = useState('2026-11-25');
+  const [date, setDate] = useState(() => getTodayISO());
   const [time, setTime] = useState('');
   const [paidTo, setPaidTo] = useState('');
   const [category, setCategory] = useState('Office Expenses');
@@ -56,7 +56,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setVoucherNumber(getNextVoucherNumber());
-      setDate('2026-11-25');
+      setDate(getTodayISO());
 
       const now = new Date();
       let hours = now.getHours();

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, ArrowDownRight, ArrowUpLeft, ArrowRightLeft, AlertTriangle } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
-import { formatIndianCurrency } from '@/utils/formatters';
+import { formatIndianCurrency, getTodayISO } from '@/utils/formatters';
 
 interface ContraTransferModalProps {
   isOpen: boolean;
@@ -25,7 +25,7 @@ export const ContraTransferModal: React.FC<ContraTransferModalProps> = ({
   const [particulars, setParticulars] = useState('Cash Deposit into Bank');
   const [refNumber, setRefNumber] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [date, setDate] = useState('2026-11-25');
+  const [date, setDate] = useState(() => getTodayISO());
   const [error, setError] = useState('');
 
   if (!isOpen) return null;
