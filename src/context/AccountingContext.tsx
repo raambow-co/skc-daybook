@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useRef } from 'react';
 import {
   collection,
   doc,
@@ -106,6 +106,8 @@ interface AccountingContextType {
   activityLogs: ActivityLogEntry[];
   deletionAlerts: DeletionAlert[];
   unreadDeletionAlertsCount: number;
+  cloudSyncStatus: 'synced' | 'syncing' | 'error';
+  lastSyncError: string | null;
   markAlertRead: (alertId: string) => void;
   markAllAlertsRead: () => void;
   deleteTransaction: (txnId: string, reason?: string) => { ok: boolean; message: string };
@@ -595,12 +597,27 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, [deletionAlerts]);
 
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<'synced' | 'syncing' | 'error'>('synced');
+  const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+  const pendingTxnWritesRef = useRef<Map<string, Transaction>>(new Map());
+
   // Firestore real-time cloud sync helpers
   const syncDocToCloud = (collectionName: string, docId: string, data: unknown) => {
     if (!db) return;
-    setDoc(doc(db, collectionName, docId), stripUndefined(data) as Record<string, unknown>).catch(
-      (err) => console.warn(`[Firestore] Failed to sync ${collectionName}/${docId}:`, err)
-    );
+    setCloudSyncStatus('syncing');
+    setDoc(doc(db, collectionName, docId), stripUndefined(data) as Record<string, unknown>)
+      .then(() => {
+        if (collectionName === 'skc_transactions') {
+          pendingTxnWritesRef.current.delete(docId);
+        }
+        setCloudSyncStatus('synced');
+        setLastSyncError(null);
+      })
+      .catch((err) => {
+        console.warn(`[Firestore] Failed to sync ${collectionName}/${docId}:`, err);
+        setCloudSyncStatus('error');
+        setLastSyncError(err instanceof Error ? err.message : 'Cloud sync failed');
+      });
   };
 
   const syncStateToCloud = (stateKey: string, payload: unknown) => {
@@ -617,15 +634,25 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const unsubTxns = onSnapshot(
       collection(db, 'skc_transactions'),
       (snapshot) => {
-        const cloudTxns = snapshot.docs
-          .map((d) => d.data() as Transaction)
-          .sort((a, b) => {
-            if (a.date !== b.date) return b.date.localeCompare(a.date);
-            return b.id.localeCompare(a.id);
-          });
-        setTransactions(cloudTxns);
+        const cloudTxns = snapshot.docs.map((d) => d.data() as Transaction);
+        const cloudIds = new Set(cloudTxns.map((t) => t.id));
+        const merged = [...cloudTxns];
+        pendingTxnWritesRef.current.forEach((pendingTxn, id) => {
+          if (!cloudIds.has(id)) {
+            merged.push(pendingTxn);
+          }
+        });
+        merged.sort((a, b) => {
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          return b.id.localeCompare(a.id);
+        });
+        setTransactions(merged);
       },
-      (err) => console.warn('[Firestore] skc_transactions listener error:', err)
+      (err) => {
+        console.warn('[Firestore] skc_transactions listener error:', err);
+        setCloudSyncStatus('error');
+        setLastSyncError(err.message);
+      }
     );
 
     const unsubAlerts = onSnapshot(
@@ -1234,6 +1261,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       remarks: input.remarks?.trim() || undefined,
     };
 
+    pendingTxnWritesRef.current.set(newTxn.id, newTxn);
     setTransactions((prev) => [newTxn, ...prev]);
     syncDocToCloud('skc_transactions', newTxn.id, newTxn);
 
@@ -1292,6 +1320,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       remarks: input.remarks?.trim() || undefined,
     };
 
+    pendingTxnWritesRef.current.set(newTxn.id, newTxn);
     setTransactions((prev) => [newTxn, ...prev]);
     syncDocToCloud('skc_transactions', newTxn.id, newTxn);
 
@@ -1368,6 +1397,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       remarks: input.remarks?.trim() || undefined,
     };
 
+    pendingTxnWritesRef.current.set(newTxn.id, newTxn);
     setTransactions((prev) => [newTxn, ...prev]);
     syncDocToCloud('skc_transactions', newTxn.id, newTxn);
 
@@ -1631,6 +1661,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         activityLogs: visibleActivityLogs,
         deletionAlerts,
         unreadDeletionAlertsCount,
+        cloudSyncStatus,
+        lastSyncError,
         markAlertRead,
         markAllAlertsRead,
         deleteTransaction,

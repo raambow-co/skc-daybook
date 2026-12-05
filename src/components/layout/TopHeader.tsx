@@ -47,6 +47,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     unreadDeletionAlertsCount,
     markAlertRead,
     markAllAlertsRead,
+    cloudSyncStatus,
   } = useAccounting();
 
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
@@ -374,6 +375,41 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <span>{effectiveBranch} Branch</span>
           </div>
         )}
+
+        {/* Live Cloud Sync Indicator */}
+        <div
+          className={`hidden md:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold ${
+            cloudSyncStatus === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-700'
+              : cloudSyncStatus === 'syncing'
+              ? 'border-amber-200 bg-amber-50 text-amber-700'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+          }`}
+          title={
+            cloudSyncStatus === 'error'
+              ? 'Cloud sync error — check internet connection'
+              : cloudSyncStatus === 'syncing'
+              ? 'Saving to cloud...'
+              : 'Connected & synced in real time'
+          }
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              cloudSyncStatus === 'error'
+                ? 'bg-rose-500'
+                : cloudSyncStatus === 'syncing'
+                ? 'bg-amber-500 animate-pulse'
+                : 'bg-emerald-500'
+            }`}
+          />
+          <span>
+            {cloudSyncStatus === 'error'
+              ? 'Sync Error'
+              : cloudSyncStatus === 'syncing'
+              ? 'Saving...'
+              : 'Synced'}
+          </span>
+        </div>
 
         {/* Notifications / Admin Audit Alerts */}
         <div className="relative" ref={alertsRef}>
