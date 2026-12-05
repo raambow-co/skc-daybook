@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { useAccounting } from '@/context/AccountingContext';
+import { getTodayISO, formatDateToIndian } from '@/utils/formatters';
 import {
   ReportType,
   DatePeriodType,
@@ -40,8 +41,11 @@ export const ReportsPage: React.FC = () => {
 
   // Filter States
   const [period, setPeriod] = useState<DatePeriodType>('TODAY');
-  const [customStartDate, setCustomStartDate] = useState('2026-11-01');
-  const [customEndDate, setCustomEndDate] = useState('2026-11-25');
+  const [customStartDate, setCustomStartDate] = useState(() => {
+    const t = getTodayISO();
+    return `${t.slice(0, 7)}-01`;
+  });
+  const [customEndDate, setCustomEndDate] = useState(() => getTodayISO());
   const [selectedCustomer, setSelectedCustomer] = useState('ALL');
   const [selectedGroup, setSelectedGroup] = useState('ALL');
   const [selectedEmployee, setSelectedEmployee] = useState('ALL');
@@ -111,9 +115,10 @@ export const ReportsPage: React.FC = () => {
   }, [report.rows, tableSearch]);
 
   const handleResetFilters = () => {
+    const todayIso = getTodayISO();
     setPeriod('TODAY');
-    setCustomStartDate('2026-11-01');
-    setCustomEndDate('2026-11-25');
+    setCustomStartDate(`${todayIso.slice(0, 7)}-01`);
+    setCustomEndDate(todayIso);
     setSelectedCustomer('ALL');
     setSelectedGroup('ALL');
     setSelectedEmployee('ALL');
@@ -202,7 +207,7 @@ export const ReportsPage: React.FC = () => {
                 Simple Cashflow System &bull; Today's Money at a Glance
               </h2>
               <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-mono text-blue-200">
-                25/11/2026 Live
+                {formatDateToIndian(getTodayISO())} Live
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">

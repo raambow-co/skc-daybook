@@ -68,10 +68,10 @@ export const ChitGroupDetailsModal: React.FC<ChitGroupDetailsModalProps> = ({
   const availableTickets = group.tickets.filter((t) => t.status === 'Available');
   const prizedTickets = group.tickets.filter((t) => t.isPrized);
 
-  // Approximate elapsed months based on commencement date to today (2026-11-25)
+  // Approximate elapsed months based on commencement date to today
   const elapsedMonths = useMemo(() => {
     const start = new Date(group.startDate);
-    const today = new Date('2026-11-25');
+    const today = new Date();
     if (isNaN(start.getTime())) return 1;
     const diffYears = today.getFullYear() - start.getFullYear();
     const diffMonths = today.getMonth() - start.getMonth() + diffYears * 12 + 1;

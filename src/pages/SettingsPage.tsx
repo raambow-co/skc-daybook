@@ -21,6 +21,7 @@ import {
 import { PageHeader } from '@/components/common/PageHeader';
 import { useAccounting } from '@/context/AccountingContext';
 import { exportToCSV } from '@/utils/csvExport';
+import { getTodayISO } from '@/utils/formatters';
 import { BankAccount } from '@/data/mockAccountingData';
 
 export const SettingsPage: React.FC = () => {
@@ -148,7 +149,7 @@ export const SettingsPage: React.FC = () => {
       accountNumber: masked,
       ifsc: newBankForm.ifscCode,
       openingBalance: Number(newBankForm.openingBalance) || 0,
-      openingDate: '2026-11-25',
+      openingDate: getTodayISO(),
       isActive: true,
     });
 

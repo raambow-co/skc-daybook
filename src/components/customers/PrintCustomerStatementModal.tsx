@@ -2,7 +2,7 @@ import React from 'react';
 import { X, Printer, Building2 } from 'lucide-react';
 import { Customer } from '@/data/mockCustomers';
 import { Transaction } from '@/data/mockAccountingData';
-import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+import { formatIndianCurrency, formatDateToIndian, getTodayISO } from '@/utils/formatters';
 import { numberToIndianWords } from '@/utils/numberToWords';
 import { useAccounting } from '@/context/AccountingContext';
 
@@ -137,7 +137,7 @@ export const PrintCustomerStatementModal: React.FC<PrintCustomerStatementModalPr
                 </div>
                 <div>
                   <span className="font-bold text-slate-500 text-[10px] uppercase">Statement As On:</span>{' '}
-                  <span className="font-mono font-bold text-slate-900">25/11/2026</span>
+                  <span className="font-mono font-bold text-slate-900">{formatDateToIndian(getTodayISO())}</span>
                 </div>
               </div>
             </div>
