@@ -15,6 +15,9 @@ import {
   RotateCcw,
   ShieldCheck,
   Camera,
+  Trash2,
+  ShieldAlert,
+  CheckCheck,
 } from 'lucide-react';
 import { useAccounting, BranchFilter } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -24,6 +27,7 @@ import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
 import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
+import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'IN' | 'OUT' | 'CASH' | 'BANK';
@@ -37,6 +41,10 @@ export const DashboardPage: React.FC = () => {
     selectedBranch,
     setSelectedBranch,
     effectiveBranch,
+    deletionAlerts,
+    unreadDeletionAlertsCount,
+    markAlertRead,
+    markAllAlertsRead,
   } = useAccounting();
 
   // 1. Header: Date filter state
@@ -54,6 +62,7 @@ export const DashboardPage: React.FC = () => {
   const [printReceiptTxn, setPrintReceiptTxn] = useState<Transaction | null>(null);
   const [printPaymentTxn, setPrintPaymentTxn] = useState<Transaction | null>(null);
   const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
+  const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
 
   // Filter transactions by selected date range
   const todayISO = getTodayISO();
@@ -322,6 +331,60 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Admin Security Alert Banner for Employee-Deleted Entries */}
+      {activeRole === 'Admin' && unreadDeletionAlertsCount > 0 && (
+        <div className="rounded-2xl border-2 border-rose-300 bg-rose-50/90 p-4 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-rose-200/80">
+            <div className="flex items-center gap-2 text-rose-900">
+              <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
+              <span className="text-xs font-black uppercase tracking-wider">
+                Admin Alert: {unreadDeletionAlertsCount} Entry Deletion{unreadDeletionAlertsCount > 1 ? 's' : ''} Reported
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={markAllAlertsRead}
+              className="inline-flex items-center gap-1 self-start sm:self-auto rounded-full border border-rose-300 bg-white px-3 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
+            >
+              <CheckCheck className="h-3.5 w-3.5" />
+              Mark All Read
+            </button>
+          </div>
+          <div className="mt-2.5 space-y-2">
+            {deletionAlerts
+              .filter((a) => !a.isRead)
+              .slice(0, 3)
+              .map((alert) => (
+                <div
+                  key={alert.id}
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      <span className="text-rose-700">{alert.deletedBy}</span> deleted{' '}
+                      <span className="font-mono">{alert.voucherNumber}</span> (₹{alert.amount.toLocaleString('en-IN')} &bull; {alert.customerName})
+                      <span className="ml-2 inline-block rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                        {alert.branch}
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Entered by: {alert.enteredBy} ({alert.enteredTime}) &bull; Deleted: {alert.deletedAt}
+                      {alert.reason ? ` • Reason: ${alert.reason}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => markAlertRead(alert.id)}
+                    className="self-start sm:self-center shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       {/* 2. Financial Summary Cards (2x2 on mobile + full-width Bank Balance, 5-in-a-row on desktop) */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
         {/* Card 1: Opening Cash Balance - Blue Theme */}
@@ -553,7 +616,8 @@ export const DashboardPage: React.FC = () => {
                 <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-28 text-center">Payment Mode</th>
                 <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-32 text-right">Money In (₹)</th>
                 <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-32 text-right">Money Out (₹)</th>
-                <th className="py-3.5 px-3.5 w-36">Recorded By</th>
+                <th className="py-3.5 px-3.5 border-r border-slate-700/60 w-36">Recorded By</th>
+                <th className="py-3.5 px-3.5 w-16 text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 font-sans">
@@ -675,15 +739,31 @@ export const DashboardPage: React.FC = () => {
                       </td>
 
                       {/* Recorded By */}
-                      <td className="py-2.5 px-3.5 text-slate-700 text-[11px] whitespace-nowrap font-medium">
+                      <td className="py-2.5 px-3.5 border-r border-slate-200 text-slate-700 text-[11px] whitespace-nowrap font-medium">
                         {txn.recordedBy}
+                      </td>
+
+                      {/* Action */}
+                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                        {(activeRole === 'Admin' || txn.date === todayISO) ? (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTargetTxn(txn)}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                            title={activeRole === 'Admin' ? 'Delete entry' : "Delete today's entry (notifies Admin)"}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-300">-</span>
+                        )}
                       </td>
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan={9} className="py-12 px-4 text-center text-slate-500">
+                  <td colSpan={10} className="py-12 px-4 text-center text-slate-500">
                     <p className="text-sm font-bold text-slate-800">
                       No transactions recorded yet
                     </p>
@@ -802,6 +882,60 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Admin Security Alert Banner for Employee-Deleted Entries */}
+      {activeRole === 'Admin' && unreadDeletionAlertsCount > 0 && (
+        <div className="rounded-2xl border-2 border-rose-300 bg-rose-50/90 p-4 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-rose-200/80">
+            <div className="flex items-center gap-2 text-rose-900">
+              <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
+              <span className="text-xs font-black uppercase tracking-wider">
+                Admin Alert: {unreadDeletionAlertsCount} Entry Deletion{unreadDeletionAlertsCount > 1 ? 's' : ''} Reported
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={markAllAlertsRead}
+              className="inline-flex items-center gap-1 self-start sm:self-auto rounded-full border border-rose-300 bg-white px-3 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition-colors cursor-pointer"
+            >
+              <CheckCheck className="h-3.5 w-3.5" />
+              Mark All Read
+            </button>
+          </div>
+          <div className="mt-2.5 space-y-2">
+            {deletionAlerts
+              .filter((a) => !a.isRead)
+              .slice(0, 3)
+              .map((alert) => (
+                <div
+                  key={alert.id}
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      <span className="text-rose-700">{alert.deletedBy}</span> deleted{' '}
+                      <span className="font-mono">{alert.voucherNumber}</span> (₹{alert.amount.toLocaleString('en-IN')} &bull; {alert.customerName})
+                      <span className="ml-2 inline-block rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                        {alert.branch}
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Entered by: {alert.enteredBy} ({alert.enteredTime}) &bull; Deleted: {alert.deletedAt}
+                      {alert.reason ? ` • Reason: ${alert.reason}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => markAlertRead(alert.id)}
+                    className="self-start sm:self-center shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
+
       {/* Pop-up Modals for New Receipt & New Payment */}
       <NewReceiptModal
         isOpen={isReceiptModalOpen}
@@ -846,6 +980,11 @@ export const DashboardPage: React.FC = () => {
             : undefined
         }
         onClose={() => setPreviewPhotoTxn(null)}
+      />
+
+      <DeleteTransactionModal
+        transaction={deleteTargetTxn}
+        onClose={() => setDeleteTargetTxn(null)}
       />
     </div>
   );

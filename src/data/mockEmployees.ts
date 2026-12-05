@@ -24,10 +24,30 @@ export interface ActivityLogEntry {
   time: string;
   employeeName: string;
   branch?: BranchName;
-  action: 'CREATE' | 'UPDATE' | 'DEACTIVATE' | 'ACTIVATE' | 'SETTINGS_CHANGE' | 'CONTRA_TRANSFER';
+  action: 'CREATE' | 'UPDATE' | 'DELETE' | 'DEACTIVATE' | 'ACTIVATE' | 'SETTINGS_CHANGE' | 'CONTRA_TRANSFER';
   module: 'Receipts' | 'Payments' | 'Customers' | 'Chit Groups' | 'Bank Book' | 'Employees' | 'Settings';
   refNumber: string;
   description: string;
+}
+
+export interface DeletionAlert {
+  id: string;
+  txnId: string;
+  voucherNumber: string;
+  txnType: string;
+  amount: number;
+  customerName: string;
+  particulars: string;
+  paymentMode: string;
+  branch: BranchName;
+  enteredBy: string;
+  enteredDate: string;
+  enteredTime: string;
+  deletedBy: string;
+  deletedById: string;
+  deletedAt: string;
+  reason?: string;
+  isRead: boolean;
 }
 
 export interface CompanySettings {

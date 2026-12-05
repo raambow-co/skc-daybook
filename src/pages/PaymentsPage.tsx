@@ -13,6 +13,7 @@ import {
   Building2,
   FileText,
   Camera,
+  Trash2,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -20,17 +21,19 @@ import { formatIndianCurrency, formatDateToIndian, getTodayISO, getYesterdayISO 
 import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
 import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
+import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type ModeFilterType = 'ALL' | 'Cash' | 'UPI' | 'Bank' | 'Cheque';
 
 export const PaymentsPage: React.FC = () => {
-  const { transactions, categories, todayMetrics } = useAccounting();
+  const { transactions, categories, todayMetrics, activeRole } = useAccounting();
 
   // Modals state
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [selectedPaymentForPrint, setSelectedPaymentForPrint] = useState<Transaction | null>(null);
   const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
+  const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
 
   // Filters state
   const [dateFilter, setDateFilter] = useState<DateFilterType>('TODAY');
@@ -534,6 +537,16 @@ export const PaymentsPage: React.FC = () => {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
+                          {(activeRole === 'Admin' || p.date === getTodayISO()) && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetTxn(p)}
+                              className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                              title={activeRole === 'Admin' ? 'Delete payment' : "Delete today's payment (notifies Admin)"}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -657,6 +670,11 @@ export const PaymentsPage: React.FC = () => {
         title={`${previewPhotoTxn?.customerName || 'Payment'} — Bill Photo`}
         subtitle={previewPhotoTxn?.voucherNumber || previewPhotoTxn?.id}
         onClose={() => setPreviewPhotoTxn(null)}
+      />
+
+      <DeleteTransactionModal
+        transaction={deleteTargetTxn}
+        onClose={() => setDeleteTargetTxn(null)}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { getTodayISO } from '@/utils/formatters';
+import { getTodayISO, formatDateToIndian } from '@/utils/formatters';
 import {
   MOCK_TRANSACTIONS,
   BASE_OPENING_CASH,
@@ -17,6 +17,7 @@ import {
   CompanySettings,
   FinancialSettings,
   ActivityLogEntry,
+  DeletionAlert,
   MOCK_EMPLOYEES,
   MOCK_ACTIVITY_LOGS,
   DEFAULT_COMPANY_SETTINGS,
@@ -94,6 +95,11 @@ interface AccountingContextType {
   companySettings: CompanySettings;
   financialSettings: FinancialSettings;
   activityLogs: ActivityLogEntry[];
+  deletionAlerts: DeletionAlert[];
+  unreadDeletionAlertsCount: number;
+  markAlertRead: (alertId: string) => void;
+  markAllAlertsRead: () => void;
+  deleteTransaction: (txnId: string, reason?: string) => { ok: boolean; message: string };
   activeRole: EmployeeRole;
   activeEmployee: Employee;
   selectedBranch: BranchFilter;
@@ -163,6 +169,7 @@ const EMPLOYEES_KEY = 'skc_employees_v5';
 const COMPANY_SETTINGS_KEY = 'skc_company_settings_v3';
 const FINANCIAL_SETTINGS_KEY = 'skc_financial_settings_v3';
 const ACTIVITY_LOGS_KEY = 'skc_activity_logs_v3';
+const DELETION_ALERTS_KEY = 'skc_deletion_alerts_v1';
 const DEMO_ROLE_KEY = 'skc_demo_role_v3';
 const AUTH_SESSION_KEY = 'skc_is_authenticated_v1';
 const AUTH_EMP_ID_KEY = 'skc_auth_employee_id_v1';
@@ -295,6 +302,19 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       // ignore
     }
     return MOCK_ACTIVITY_LOGS;
+  });
+
+  const [deletionAlerts, setDeletionAlerts] = useState<DeletionAlert[]>(() => {
+    try {
+      const stored = localStorage.getItem(DELETION_ALERTS_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -556,6 +576,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       // ignore
     }
   }, [activityLogs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DELETION_ALERTS_KEY, JSON.stringify(deletionAlerts));
+    } catch {
+      // ignore
+    }
+  }, [deletionAlerts]);
 
   // Next receipt number
   const getNextReceiptNumber = (): string => {
@@ -1178,6 +1206,96 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return newTxn;
   };
 
+  // Delete a transaction (Employees can only delete TODAY's entries in their branch; always alerts Admin)
+  const deleteTransaction = (txnId: string, reason?: string): { ok: boolean; message: string } => {
+    const txn = transactions.find((t) => t.id === txnId);
+    if (!txn) {
+      return { ok: false, message: 'Transaction not found.' };
+    }
+
+    const todayIso = getTodayISO();
+    const txnBranch: BranchName = txn.branch || 'Eluru';
+
+    if (activeRole !== 'Admin') {
+      if (txn.date !== todayIso) {
+        return {
+          ok: false,
+          message: "Only today's entries can be deleted by staff. Please contact Admin for older entries.",
+        };
+      }
+      if (txnBranch !== effectiveBranch) {
+        return {
+          ok: false,
+          message: 'You can only delete entries from your own branch.',
+        };
+      }
+    }
+
+    setTransactions((prev) => prev.filter((t) => t.id !== txnId));
+
+    const voucherNumber = txn.receiptNumber || txn.voucherNumber || txn.id;
+    const amount = txn.type === 'RECEIPT' ? txn.moneyIn : txn.moneyOut;
+    const now = new Date();
+    const deletedAt = `${formatDateToIndian(todayIso)} ${now.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })}`;
+
+    const newAlert: DeletionAlert = {
+      id: `DEL-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      txnId: txn.id,
+      voucherNumber,
+      txnType: txn.type,
+      amount,
+      customerName: txn.customerName,
+      particulars: txn.particulars,
+      paymentMode: txn.paymentMode,
+      branch: txnBranch,
+      enteredBy: txn.recordedBy,
+      enteredDate: txn.date,
+      enteredTime: txn.time,
+      deletedBy: `${activeEmployee.name} (${activeEmployee.designation})`,
+      deletedById: activeEmployee.id,
+      deletedAt,
+      reason,
+      isRead: false,
+    };
+
+    setDeletionAlerts((prev) => [newAlert, ...prev]);
+
+    const moduleName =
+      txn.type === 'RECEIPT' ? 'Receipts' : txn.type === 'PAYMENT' ? 'Payments' : 'Bank Book';
+
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      branch: txnBranch,
+      action: 'DELETE',
+      module: moduleName,
+      refNumber: voucherNumber,
+      description: `[${txnBranch}] DELETED ${txn.type} ${voucherNumber} of ₹${amount.toLocaleString('en-IN')} (${txn.customerName}) entered by ${txn.recordedBy}${reason ? ` — Reason: ${reason}` : ''}`,
+    });
+
+    return {
+      ok: true,
+      message: `${voucherNumber} deleted. Admin has been notified.`,
+    };
+  };
+
+  const markAlertRead = (alertId: string) => {
+    setDeletionAlerts((prev) =>
+      prev.map((a) => (a.id === alertId ? { ...a, isRead: true } : a))
+    );
+  };
+
+  const markAllAlertsRead = () => {
+    setDeletionAlerts((prev) => prev.map((a) => ({ ...a, isRead: true })));
+  };
+
+  const unreadDeletionAlertsCount = useMemo(() => {
+    return deletionAlerts.filter((a) => !a.isRead).length;
+  }, [deletionAlerts]);
+
   const resetTransactions = () => {
     setTransactions(MOCK_TRANSACTIONS);
     setBankAccounts(DEFAULT_BANK_ACCOUNTS);
@@ -1315,6 +1433,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         companySettings,
         financialSettings,
         activityLogs: visibleActivityLogs,
+        deletionAlerts,
+        unreadDeletionAlertsCount,
+        markAlertRead,
+        markAllAlertsRead,
+        deleteTransaction,
         activeRole,
         setActiveRole,
         activeEmployee,

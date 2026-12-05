@@ -13,6 +13,8 @@ import {
   FileText,
   X,
   LogOut,
+  ShieldAlert,
+  CheckCheck,
 } from 'lucide-react';
 import { navItems } from './Sidebar';
 import { useAccounting, BranchFilter } from '@/context/AccountingContext';
@@ -41,11 +43,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     customers,
     chitGroups,
     transactions,
+    deletionAlerts,
+    unreadDeletionAlertsCount,
+    markAlertRead,
+    markAllAlertsRead,
   } = useAccounting();
 
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isAlertsOpen, setIsAlertsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const alertsRef = useRef<HTMLDivElement>(null);
 
   // Global search state
   const [globalSearch, setGlobalSearch] = useState('');
@@ -92,6 +100,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsDropdownOpen(false);
+      }
+      if (alertsRef.current && !alertsRef.current.contains(e.target as Node)) {
+        setIsAlertsOpen(false);
       }
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
         setIsSearchOpen(false);
@@ -364,16 +375,109 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         )}
 
-        {/* Notifications */}
-        <button
-          type="button"
-          className="relative flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors"
-          title="Notifications"
-          aria-label="Notifications"
-        >
-          <Bell className="h-4 w-4" />
-          <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-blue-600" />
-        </button>
+        {/* Notifications / Admin Audit Alerts */}
+        <div className="relative" ref={alertsRef}>
+          <button
+            type="button"
+            onClick={() => setIsAlertsOpen((prev) => !prev)}
+            className="relative flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/80 text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition-colors cursor-pointer"
+            title={activeRole === 'Admin' ? 'Admin Audit Alerts' : 'Notifications'}
+            aria-label="Notifications"
+          >
+            <Bell className="h-4 w-4" />
+            {activeRole === 'Admin' && unreadDeletionAlertsCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-black text-white shadow-xs">
+                {unreadDeletionAlertsCount > 9 ? '9+' : unreadDeletionAlertsCount}
+              </span>
+            )}
+          </button>
+
+          {isAlertsOpen && (
+            <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white shadow-2xl border-2 border-slate-200 overflow-hidden z-50">
+              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2.5">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 text-rose-600" />
+                  <span className="text-xs font-extrabold text-slate-900">
+                    {activeRole === 'Admin' ? 'Admin Entry Deletion Alerts' : 'Audit Policy'}
+                  </span>
+                </div>
+                {activeRole === 'Admin' && unreadDeletionAlertsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={markAllAlertsRead}
+                    className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:text-blue-900 cursor-pointer"
+                  >
+                    <CheckCheck className="h-3 w-3" />
+                    Mark all read
+                  </button>
+                )}
+              </div>
+
+              {activeRole === 'Admin' ? (
+                <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                  {deletionAlerts.length > 0 ? (
+                    deletionAlerts.slice(0, 15).map((alert) => (
+                      <button
+                        key={alert.id}
+                        type="button"
+                        onClick={() => markAlertRead(alert.id)}
+                        className={`w-full text-left px-4 py-3 transition-colors hover:bg-slate-50 cursor-pointer ${
+                          !alert.isRead ? 'bg-rose-50/60' : 'bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-rose-700">
+                            {!alert.isRead && (
+                              <span className="h-2 w-2 rounded-full bg-rose-600 shrink-0" />
+                            )}
+                            <span>{alert.voucherNumber} Deleted</span>
+                          </span>
+                          <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-700">
+                            {alert.branch}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-semibold text-slate-900">
+                          {alert.deletedBy} deleted ₹{alert.amount.toLocaleString('en-IN')} ({alert.customerName})
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-slate-500">
+                          Entered by: {alert.enteredBy} at {alert.enteredTime} &bull; Deleted: {alert.deletedAt}
+                        </p>
+                        {alert.reason && (
+                          <p className="mt-1 text-[10px] font-medium text-amber-800 bg-amber-50 rounded px-2 py-0.5 border border-amber-200/80">
+                            Reason: {alert.reason}
+                          </p>
+                        )}
+                      </button>
+                    ))
+                  ) : (
+                    <div className="px-4 py-6 text-center text-xs text-slate-500">
+                      No deleted entry alerts yet.
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="p-4 text-xs text-slate-600 leading-relaxed">
+                  You can delete entries recorded <strong>today</strong> in your branch. Every deletion is logged and immediately notified to the Admin panel.
+                </div>
+              )}
+
+              {activeRole === 'Admin' && (
+                <div className="border-t border-slate-100 bg-slate-50 px-4 py-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAlertsOpen(false);
+                      navigate('/settings');
+                    }}
+                    className="text-[11px] font-bold text-blue-700 hover:text-blue-900 cursor-pointer"
+                  >
+                    View Full Audit Log in Settings &rarr;
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="h-6 w-px bg-slate-200" />
 
