@@ -13,12 +13,12 @@ export interface FirebaseConnectionStatus {
 }
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyAEfmZuGDxnAObFowa6EyW5oJ1sdW_63sw',
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'skc-daybook.firebaseapp.com',
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'skc-daybook',
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'skc-daybook.firebasestorage.app',
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '179059784687',
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:179059784687:web:fb48da6a1d4bb1d156541a',
 };
 
 const REQUIRED_ENV_VARS: Array<keyof typeof firebaseConfig> = [
@@ -128,5 +128,21 @@ export const verifyFirebaseConnection = async (): Promise<FirebaseConnectionStat
     };
   }
 };
+
+export function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        clean[k] = stripUndefined(v);
+      }
+    }
+    return clean as T;
+  }
+  return value;
+}
 
 export { app, db, auth, firebaseInitError };

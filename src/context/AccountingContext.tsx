@@ -1,4 +1,13 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import {
+  collection,
+  doc,
+  onSnapshot,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+} from 'firebase/firestore';
+import { db, stripUndefined } from '@/lib/firebase';
 import { getTodayISO, formatDateToIndian } from '@/utils/formatters';
 import {
   MOCK_TRANSACTIONS,
@@ -497,6 +506,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const setOpeningCashBalance = (amount: number) => {
     setOpeningCashBalanceState(amount);
+    syncStateToCloud('opening_cash', amount);
     try {
       localStorage.setItem(OPENING_CASH_KEY, String(amount));
     } catch {
@@ -585,6 +595,113 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, [deletionAlerts]);
 
+  // Firestore real-time cloud sync helpers
+  const syncDocToCloud = (collectionName: string, docId: string, data: unknown) => {
+    if (!db) return;
+    setDoc(doc(db, collectionName, docId), stripUndefined(data) as Record<string, unknown>).catch(
+      (err) => console.warn(`[Firestore] Failed to sync ${collectionName}/${docId}:`, err)
+    );
+  };
+
+  const syncStateToCloud = (stateKey: string, payload: unknown) => {
+    syncDocToCloud('skc_state', stateKey, {
+      payload: stripUndefined(payload),
+      updatedAt: Date.now(),
+    });
+  };
+
+  // Real-time Firestore listeners (syncs across all Chrome profiles & devices)
+  useEffect(() => {
+    if (!db) return;
+
+    const unsubTxns = onSnapshot(
+      collection(db, 'skc_transactions'),
+      (snapshot) => {
+        const cloudTxns = snapshot.docs
+          .map((d) => d.data() as Transaction)
+          .sort((a, b) => {
+            if (a.date !== b.date) return b.date.localeCompare(a.date);
+            return b.id.localeCompare(a.id);
+          });
+        setTransactions(cloudTxns);
+      },
+      (err) => console.warn('[Firestore] skc_transactions listener error:', err)
+    );
+
+    const unsubAlerts = onSnapshot(
+      collection(db, 'skc_deletion_alerts'),
+      (snapshot) => {
+        const cloudAlerts = snapshot.docs
+          .map((d) => d.data() as DeletionAlert)
+          .sort((a, b) => b.id.localeCompare(a.id));
+        setDeletionAlerts(cloudAlerts);
+      },
+      (err) => console.warn('[Firestore] skc_deletion_alerts listener error:', err)
+    );
+
+    const unsubLogs = onSnapshot(
+      collection(db, 'skc_activity_logs'),
+      (snapshot) => {
+        const cloudLogs = snapshot.docs
+          .map((d) => d.data() as ActivityLogEntry)
+          .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+        setActivityLogs(cloudLogs);
+      },
+      (err) => console.warn('[Firestore] skc_activity_logs listener error:', err)
+    );
+
+    const unsubState = onSnapshot(
+      collection(db, 'skc_state'),
+      (snapshot) => {
+        snapshot.docs.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (!data || data.payload === undefined) return;
+          switch (docSnap.id) {
+            case 'customers':
+              if (Array.isArray(data.payload)) setCustomers(data.payload as Customer[]);
+              break;
+            case 'chit_groups':
+              if (Array.isArray(data.payload)) setChitGroups(data.payload as ChitGroup[]);
+              break;
+            case 'bank_accounts':
+              if (Array.isArray(data.payload)) setBankAccounts(data.payload as BankAccount[]);
+              break;
+            case 'categories':
+              if (Array.isArray(data.payload)) setCategories(data.payload as string[]);
+              break;
+            case 'employees':
+              if (Array.isArray(data.payload)) setEmployees(data.payload as Employee[]);
+              break;
+            case 'company_settings':
+              setCompanySettings((prev) => ({ ...prev, ...(data.payload as Partial<CompanySettings>) }));
+              break;
+            case 'financial_settings': {
+              const fin = data.payload as FinancialSettings;
+              setFinancialSettings((prev) => ({ ...prev, ...fin }));
+              if (typeof fin.openingCashBalance === 'number') {
+                setOpeningCashBalanceState(fin.openingCashBalance);
+              }
+              break;
+            }
+            case 'opening_cash':
+              if (typeof data.payload === 'number') {
+                setOpeningCashBalanceState(data.payload);
+              }
+              break;
+          }
+        });
+      },
+      (err) => console.warn('[Firestore] skc_state listener error:', err)
+    );
+
+    return () => {
+      unsubTxns();
+      unsubAlerts();
+      unsubLogs();
+      unsubState();
+    };
+  }, []);
+
   // Next receipt number
   const getNextReceiptNumber = (): string => {
     const receiptNumbers = transactions
@@ -626,11 +743,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const currentTimeStr = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
 
     const newLog: ActivityLogEntry = {
-      id: `LOG-${Date.now().toString().slice(-4)}`,
+      id: `LOG-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
       timestamp: now.toISOString(),
       date: TODAY_STR,
       time: currentTimeStr,
       employeeName: entry.employeeName || `${activeEmployee.name} (${activeEmployee.designation})`,
+      branch: entry.branch,
       action: entry.action,
       module: entry.module,
       refNumber: entry.refNumber,
@@ -638,6 +756,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     setActivityLogs((prev) => [newLog, ...prev]);
+    syncDocToCloud('skc_activity_logs', newLog.id, newLog);
   };
 
   // Next customer ID
@@ -661,7 +780,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ticketNumber: primarySub?.ticketNumber || data.ticketNumber,
       monthlyInstallment: primarySub?.monthlyInstallment || data.monthlyInstallment,
     };
-    setCustomers((prev) => [newCustomer, ...prev]);
+    setCustomers((prev) => {
+      const next = [newCustomer, ...prev];
+      syncStateToCloud('customers', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: 'CREATE',
@@ -673,8 +796,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const updateCustomer = (id: string, data: Partial<Customer>) => {
-    setCustomers((prev) =>
-      prev.map((c) => {
+    setCustomers((prev) => {
+      const next = prev.map((c) => {
         if (c.id === id) {
           const updated = { ...c, ...data };
           if (updated.subscriptions && updated.subscriptions.length > 0) {
@@ -685,8 +808,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           return updated;
         }
         return c;
-      })
-    );
+      });
+      syncStateToCloud('customers', next);
+      return next;
+    });
     const existing = customers.find((c) => c.id === id);
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
@@ -699,14 +824,16 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const toggleCustomerStatus = (id: string) => {
     const existing = customers.find((c) => c.id === id);
-    const nextStatus = existing?.status === 'Active' ? 'Inactive' : 'Active';
-    setCustomers((prev) =>
-      prev.map((c) =>
+    const nextStatus: 'Active' | 'Inactive' = existing?.status === 'Active' ? 'Inactive' : 'Active';
+    setCustomers((prev) => {
+      const next: Customer[] = prev.map((c) =>
         c.id === id
           ? { ...c, status: nextStatus }
           : c
-      )
-    );
+      );
+      syncStateToCloud('customers', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: nextStatus === 'Active' ? 'ACTIVATE' : 'DEACTIVATE',
@@ -738,7 +865,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       tickets,
     };
 
-    setChitGroups((prev) => [newGroup, ...prev]);
+    setChitGroups((prev) => {
+      const next = [newGroup, ...prev];
+      syncStateToCloud('chit_groups', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: 'CREATE',
@@ -751,9 +882,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Update Chit Group
   const updateChitGroup = (groupCode: string, data: Partial<ChitGroup>) => {
-    setChitGroups((prev) =>
-      prev.map((g) => (g.groupCode === groupCode ? { ...g, ...data } : g))
-    );
+    setChitGroups((prev) => {
+      const next = prev.map((g) => (g.groupCode === groupCode ? { ...g, ...data } : g));
+      syncStateToCloud('chit_groups', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: 'UPDATE',
@@ -785,8 +918,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const today = TODAY_STR;
 
     // 1. Update chit group's ticket
-    setChitGroups((prev) =>
-      prev.map((g) => {
+    setChitGroups((prev) => {
+      const next = prev.map((g) => {
         if (g.groupCode !== groupCode) return g;
         const updatedTickets = g.tickets.map((t) => {
           if (t.ticketNumber === ticketNumber) {
@@ -803,12 +936,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           return t;
         });
         return { ...g, tickets: updatedTickets };
-      })
-    );
+      });
+      syncStateToCloud('chit_groups', next);
+      return next;
+    });
 
     // 2. Synchronize customer subscriptions
-    setCustomers((prev) =>
-      prev.map((c) => {
+    setCustomers((prev) => {
+      const next = prev.map((c) => {
         if (c.id !== customerId) return c;
         const existingSub = c.subscriptions?.find(
           (s) => s.chitGroup === groupCode && s.ticketNumber === ticketNumber
@@ -829,8 +964,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           ticketNumber: c.ticketNumber || ticketNumber,
           monthlyInstallment: c.monthlyInstallment || targetGroup.monthlySubscription,
         };
-      })
-    );
+      });
+      syncStateToCloud('customers', next);
+      return next;
+    });
 
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
@@ -852,8 +989,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const prevCustId = targetTicket?.customerId;
 
     // 1. Mark ticket as available
-    setChitGroups((prev) =>
-      prev.map((g) => {
+    setChitGroups((prev) => {
+      const next = prev.map((g) => {
         if (g.groupCode !== groupCode) return g;
         const updatedTickets = g.tickets.map((t) => {
           if (t.ticketNumber === ticketNumber) {
@@ -865,13 +1002,15 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           return t;
         });
         return { ...g, tickets: updatedTickets };
-      })
-    );
+      });
+      syncStateToCloud('chit_groups', next);
+      return next;
+    });
 
     // 2. Remove subscription from customer
     if (prevCustId) {
-      setCustomers((prev) =>
-        prev.map((c) => {
+      setCustomers((prev) => {
+        const next = prev.map((c) => {
           if (c.id !== prevCustId) return c;
           const remaining = (c.subscriptions || []).filter(
             (s) => !(s.chitGroup === groupCode && s.ticketNumber === ticketNumber)
@@ -883,8 +1022,10 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             ticketNumber: remaining[0]?.ticketNumber,
             monthlyInstallment: remaining[0]?.monthlyInstallment,
           };
-        })
-      );
+        });
+        syncStateToCloud('customers', next);
+        return next;
+      });
     }
 
     logActivity({
@@ -900,8 +1041,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   // Toggle ticket prized status
   const toggleTicketPrized = (groupCode: string, ticketNumber: string) => {
-    setChitGroups((prev) =>
-      prev.map((g) => {
+    setChitGroups((prev) => {
+      const next = prev.map((g) => {
         if (g.groupCode !== groupCode) return g;
         const updatedTickets = g.tickets.map((t) => {
           if (t.ticketNumber === ticketNumber) {
@@ -910,14 +1051,20 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           return t;
         });
         return { ...g, tickets: updatedTickets };
-      })
-    );
+      });
+      syncStateToCloud('chit_groups', next);
+      return next;
+    });
   };
 
   const addCategory = (categoryName: string) => {
     const trimmed = categoryName.trim();
     if (trimmed && !categories.includes(trimmed)) {
-      setCategories((prev) => [...prev, trimmed]);
+      setCategories((prev) => {
+        const next = [...prev, trimmed];
+        syncStateToCloud('categories', next);
+        return next;
+      });
     }
   };
 
@@ -927,13 +1074,22 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ...acc,
       id: newId,
     };
-    setBankAccounts((prev) => [...prev, newAccount]);
+    setBankAccounts((prev) => {
+      const next = [...prev, newAccount];
+      syncStateToCloud('bank_accounts', next);
+      return next;
+    });
   };
 
   const updateChequeStatus = (txnId: string, status: 'CLEARED' | 'PENDING' | 'BOUNCED') => {
     setTransactions((prev) =>
       prev.map((t) => (t.id === txnId ? { ...t, chequeStatus: status } : t))
     );
+    if (db) {
+      updateDoc(doc(db, 'skc_transactions', txnId), { chequeStatus: status }).catch((err) =>
+        console.warn('[Firestore] updateChequeStatus error:', err)
+      );
+    }
   };
 
   // Employee Management
@@ -948,7 +1104,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       ...empInput,
       id: nextId,
     };
-    setEmployees((prev) => [newEmp, ...prev]);
+    setEmployees((prev) => {
+      const next = [newEmp, ...prev];
+      syncStateToCloud('employees', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: 'CREATE',
@@ -960,9 +1120,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const updateEmployee = (id: string, data: Partial<Employee>) => {
-    setEmployees((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, ...data } : e))
-    );
+    setEmployees((prev) => {
+      const next = prev.map((e) => (e.id === id ? { ...e, ...data } : e));
+      syncStateToCloud('employees', next);
+      return next;
+    });
     const existing = employees.find((e) => e.id === id);
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
@@ -975,10 +1137,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const toggleEmployeeStatus = (id: string) => {
     const existing = employees.find((e) => e.id === id);
-    const nextStatus = existing?.status === 'Active' ? 'Inactive' : 'Active';
-    setEmployees((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, status: nextStatus } : e))
-    );
+    const nextStatus: 'Active' | 'Inactive' = existing?.status === 'Active' ? 'Inactive' : 'Active';
+    setEmployees((prev) => {
+      const next: Employee[] = prev.map((e) => (e.id === id ? { ...e, status: nextStatus } : e));
+      syncStateToCloud('employees', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: nextStatus === 'Active' ? 'ACTIVATE' : 'DEACTIVATE',
@@ -989,7 +1153,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const updateCompanySettings = (data: Partial<CompanySettings>) => {
-    setCompanySettings((prev) => ({ ...prev, ...data }));
+    setCompanySettings((prev) => {
+      const next = { ...prev, ...data };
+      syncStateToCloud('company_settings', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: 'SETTINGS_CHANGE',
@@ -1002,13 +1170,18 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const updateFinancialSettings = (data: Partial<FinancialSettings>) => {
     if (data.openingCashBalance !== undefined && data.openingCashBalance !== financialSettings.openingCashBalance) {
       setOpeningCashBalanceState(data.openingCashBalance);
+      syncStateToCloud('opening_cash', data.openingCashBalance);
       try {
         localStorage.setItem(OPENING_CASH_KEY, String(data.openingCashBalance));
       } catch {
         // ignore
       }
     }
-    setFinancialSettings((prev) => ({ ...prev, ...data }));
+    setFinancialSettings((prev) => {
+      const next = { ...prev, ...data };
+      syncStateToCloud('financial_settings', next);
+      return next;
+    });
     logActivity({
       employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
       action: 'SETTINGS_CHANGE',
@@ -1021,7 +1194,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Add Receipt
   const addReceipt = (input: NewReceiptInput): Transaction => {
     const nextReceiptNum = getNextReceiptNumber();
-    const nextTxnId = `TXN-2026-${Date.now().toString().slice(-4)}`;
+    const nextTxnId = `TXN-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
     const now = new Date();
     let hours = now.getHours();
@@ -1048,7 +1221,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       category: input.category || 'Chit Collection',
       paymentMode: input.paymentMode,
       bankAccountId: input.bankAccountId || (input.paymentMode !== 'Cash' ? 'BANK-01' : undefined),
-      bankAccountName: input.bankAccountName || (input.paymentMode !== 'Cash' ? 'SBI - **** 4892' : undefined),
+      bankAccountName: input.bankAccountName || (input.paymentMode !== 'Cash' ? 'SBI - 4130' : undefined),
       chequeStatus: defaultChequeStatus,
       type: 'RECEIPT',
       moneyIn: Number(input.amount),
@@ -1062,6 +1235,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     setTransactions((prev) => [newTxn, ...prev]);
+    syncDocToCloud('skc_transactions', newTxn.id, newTxn);
 
     logActivity({
       employeeName: recordedByStr,
@@ -1078,7 +1252,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Add Payment
   const addPayment = (input: NewPaymentInput): Transaction => {
     const nextVoucherNum = getNextVoucherNumber();
-    const nextTxnId = `TXN-2026-${Date.now().toString().slice(-4)}`;
+    const nextTxnId = `TXN-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
     const now = new Date();
     let hours = now.getHours();
@@ -1106,7 +1280,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       miscItem: input.miscItem,
       paymentMode: input.paymentMode,
       bankAccountId: input.bankAccountId || (input.paymentMode !== 'Cash' ? 'BANK-01' : undefined),
-      bankAccountName: input.bankAccountName || (input.paymentMode !== 'Cash' ? 'SBI - **** 4892' : undefined),
+      bankAccountName: input.bankAccountName || (input.paymentMode !== 'Cash' ? 'SBI - 4130' : undefined),
       chequeStatus: defaultChequeStatus,
       type: 'PAYMENT',
       moneyIn: 0,
@@ -1119,6 +1293,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     setTransactions((prev) => [newTxn, ...prev]);
+    syncDocToCloud('skc_transactions', newTxn.id, newTxn);
 
     logActivity({
       employeeName: recordedByStr,
@@ -1135,7 +1310,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Add Contra Transfer (Cash Deposit, Cash Withdrawal, Bank-to-Bank)
   const addContraTransfer = (input: ContraTransferInput): Transaction => {
     const nextVoucherNum = `CON-${Date.now().toString().slice(-4)}`;
-    const nextTxnId = `TXN-2026-${Date.now().toString().slice(-4)}`;
+    const nextTxnId = `TXN-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
 
     const now = new Date();
     let hours = now.getHours();
@@ -1194,6 +1369,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     setTransactions((prev) => [newTxn, ...prev]);
+    syncDocToCloud('skc_transactions', newTxn.id, newTxn);
 
     logActivity({
       employeeName: recordedByStr,
@@ -1232,6 +1408,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
 
     setTransactions((prev) => prev.filter((t) => t.id !== txnId));
+    if (db) {
+      deleteDoc(doc(db, 'skc_transactions', txnId)).catch((err) =>
+        console.warn('[Firestore] deleteTransaction error:', err)
+      );
+    }
 
     const voucherNumber = txn.receiptNumber || txn.voucherNumber || txn.id;
     const amount = txn.type === 'RECEIPT' ? txn.moneyIn : txn.moneyOut;
@@ -1263,6 +1444,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
 
     setDeletionAlerts((prev) => [newAlert, ...prev]);
+    syncDocToCloud('skc_deletion_alerts', newAlert.id, newAlert);
 
     const moduleName =
       txn.type === 'RECEIPT' ? 'Receipts' : txn.type === 'PAYMENT' ? 'Payments' : 'Bank Book';
@@ -1286,10 +1468,24 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setDeletionAlerts((prev) =>
       prev.map((a) => (a.id === alertId ? { ...a, isRead: true } : a))
     );
+    if (db) {
+      updateDoc(doc(db, 'skc_deletion_alerts', alertId), { isRead: true }).catch((err) =>
+        console.warn('[Firestore] markAlertRead error:', err)
+      );
+    }
   };
 
   const markAllAlertsRead = () => {
+    const unreadIds = deletionAlerts.filter((a) => !a.isRead).map((a) => a.id);
     setDeletionAlerts((prev) => prev.map((a) => ({ ...a, isRead: true })));
+    const firestoreDb = db;
+    if (firestoreDb) {
+      unreadIds.forEach((id) => {
+        updateDoc(doc(firestoreDb, 'skc_deletion_alerts', id), { isRead: true }).catch((err) =>
+          console.warn('[Firestore] markAllAlertsRead error:', err)
+        );
+      });
+    }
   };
 
   const unreadDeletionAlertsCount = useMemo(() => {
