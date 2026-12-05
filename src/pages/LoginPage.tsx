@@ -8,7 +8,6 @@ import {
   ArrowRight,
   AlertCircle,
   ShieldCheck,
-  Users,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 
@@ -26,8 +25,6 @@ export const LoginPage: React.FC = () => {
       navigate('/dashboard', { replace: true });
     }
   }, [isAuthenticated, navigate]);
-
-  const loginAccounts = employees.filter((e) => e.loginId && e.password);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,7 +114,7 @@ export const LoginPage: React.FC = () => {
                     type="text"
                     value={loginId}
                     onChange={(e) => setLoginId(e.target.value)}
-                    placeholder="admin, emp1, emp2, emp3"
+                    placeholder="Enter your User ID"
                     autoFocus
                     className="w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all"
                   />
@@ -159,50 +156,10 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Sleek Glass Quick-Fill Accounts Card */}
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-900/70 backdrop-blur-md p-3.5 space-y-2 shadow-xl">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 px-1">
-            Accounts &bull; Tap to Fill
-          </div>
-          <div className="grid grid-cols-1 gap-1.5">
-            {loginAccounts.map((acc) => {
-              const isAdmin = acc.role === 'Admin';
-              const isSelected = loginId.trim().toLowerCase() === acc.loginId?.toLowerCase();
-              return (
-                <button
-                  key={acc.id}
-                  type="button"
-                  onClick={() => {
-                    setLoginId(acc.loginId!);
-                    setPassword(acc.password!);
-                    setError('');
-                  }}
-                  className={`w-full flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition-all cursor-pointer ${
-                    isSelected
-                      ? isAdmin
-                        ? 'border-purple-400/70 bg-purple-500/20 text-white'
-                        : 'border-emerald-400/70 bg-emerald-500/20 text-white'
-                      : 'border-slate-800 bg-slate-800/50 hover:bg-slate-800 text-slate-200'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 font-semibold truncate">
-                    {isAdmin ? (
-                      <ShieldCheck className="h-3.5 w-3.5 text-purple-400 shrink-0" />
-                    ) : (
-                      <Users className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                    )}
-                    <span className="truncate">{acc.name}</span>
-                    <span className="text-[10px] text-slate-400">
-                      ({acc.role === 'Admin' ? 'Admin' : acc.branch || acc.role})
-                    </span>
-                  </span>
-                  <span className="font-mono text-[11px] font-bold text-blue-300 shrink-0 ml-2">
-                    {acc.loginId} / {acc.password}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {/* Minimal Security Footer */}
+        <div className="flex items-center justify-center gap-2 text-[11px] font-medium text-slate-400">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+          <span>Authorized Branch Access &bull; Eluru &amp; Chintalapudi</span>
         </div>
       </div>
     </div>
