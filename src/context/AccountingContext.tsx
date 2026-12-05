@@ -162,7 +162,7 @@ interface AccountingContextType {
 const STORAGE_KEY = 'skc_accounting_transactions_v4';
 const CATEGORIES_KEY = 'skc_expense_categories_v4';
 const OPENING_CASH_KEY = 'skc_opening_cash_v3';
-const BANK_ACCOUNTS_KEY = 'skc_bank_accounts_v3';
+const BANK_ACCOUNTS_KEY = 'skc_bank_accounts_v4';
 const CUSTOMERS_KEY = 'skc_customers_v3';
 const CHIT_GROUPS_KEY = 'skc_chit_groups_v3';
 const EMPLOYEES_KEY = 'skc_employees_v5';
