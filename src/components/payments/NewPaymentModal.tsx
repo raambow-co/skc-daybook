@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Plus, AlertCircle, Printer, Save, AlertTriangle } from 'lucide-react';
+import { X, Plus, AlertCircle, Printer, Save, AlertTriangle, Building2 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction, MISC_SUB_ITEMS } from '@/data/mockAccountingData';
 import { BranchName } from '@/data/mockEmployees';
@@ -22,6 +22,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
     addPayment,
     categories,
     addCategory,
+    bankAccounts,
     todayMetrics,
     activeEmployee,
     activeRole,
@@ -37,6 +38,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
   const [particulars, setParticulars] = useState('');
   const [amount, setAmount] = useState<string>('');
   const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI / GPay' | 'NEFT / RTGS' | 'Cheque'>('Cash');
+  const [bankAccountId, setBankAccountId] = useState<string>('');
   const [refNumber, setRefNumber] = useState('');
   const [remarks, setRemarks] = useState('');
   const [recordedBy, setRecordedBy] = useState(`${activeEmployee.name} (${activeEmployee.designation})`);
@@ -71,6 +73,7 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       setParticulars('');
       setAmount('');
       setPaymentMode('Cash');
+      setBankAccountId('');
       setRefNumber('');
       setRemarks('');
       setRecordedBy(`${activeEmployee.name} (${activeEmployee.designation})`);
@@ -120,6 +123,10 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       errs.particulars = 'Expense description / particulars required';
     }
 
+    if (paymentMode !== 'Cash' && !bankAccountId) {
+      errs.bankAccountId = 'Please select which Bank Account is used for this payment';
+    }
+
     if (paymentMode !== 'Cash' && !refNumber.trim()) {
       errs.refNumber = 'Reference / UTR / Cheque # is required for non-cash disbursements';
     }
@@ -131,12 +138,16 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
   const handleSubmit = (printAfterSave: boolean) => {
     if (!validate()) return;
 
+    const selectedBank = bankAccounts.find((b) => b.id === bankAccountId);
+
     const savedTxn = addPayment({
       paidTo: paidTo.trim(),
       category,
       miscItem: category === 'Miscellaneous' && miscItem ? miscItem : undefined,
       particulars: particulars.trim(),
       paymentMode,
+      bankAccountId: paymentMode !== 'Cash' ? selectedBank?.id : undefined,
+      bankAccountName: paymentMode !== 'Cash' ? selectedBank?.bankName : undefined,
       amount: parseFloat(amount),
       recordedBy,
       branch,
@@ -427,33 +438,75 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
             </div>
           </div>
 
-          {/* Conditional Transaction Reference Number */}
+          {/* Conditional Bank Account & Reference Number */}
           {paymentMode !== 'Cash' && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Cheque Number / UTR / Reference ID <span className="text-rose-600">*</span>
-              </label>
-              <input
-                type="text"
-                value={refNumber}
-                onChange={(e) => setRefNumber(e.target.value)}
-                placeholder={
-                  paymentMode === 'Cheque'
-                    ? 'Cheque # & Drawn On (e.g. CHQ-481902 SBI Current A/c)'
-                    : 'Bank UTR / UPI Transaction Reference (e.g. UTR-SBIN0048291)'
-                }
-                className={`w-full rounded border px-3 py-1.5 text-xs font-mono text-slate-800 focus:outline-none ${
-                  errors.refNumber
-                    ? 'border-rose-400 bg-rose-50/50'
-                    : 'border-slate-300 bg-white focus:border-rose-600'
-                }`}
-              />
-              {errors.refNumber && (
-                <p className="mt-1 text-[11px] text-rose-600 flex items-center gap-1">
-                  <AlertCircle className="h-3 w-3" />
-                  {errors.refNumber}
-                </p>
-              )}
+            <div className="space-y-3 rounded-2xl border border-rose-200/80 bg-rose-50/40 p-3.5">
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 mb-2">
+                  <Building2 className="h-3.5 w-3.5 text-rose-600" />
+                  <span>Paid From Bank Account <span className="text-rose-600">*</span></span>
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {bankAccounts.filter((b) => b.isActive).map((bank) => {
+                    const isSelected = bankAccountId === bank.id;
+                    return (
+                      <button
+                        key={bank.id}
+                        type="button"
+                        onClick={() => {
+                          setBankAccountId(bank.id);
+                          setErrors((prev) => ({ ...prev, bankAccountId: '' }));
+                        }}
+                        className={`flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-all cursor-pointer ${
+                          isSelected
+                            ? 'border-rose-600 bg-rose-600 text-white shadow-sm'
+                            : 'border-slate-200 bg-white text-slate-800 hover:border-rose-300 hover:bg-rose-50/60'
+                        }`}
+                      >
+                        <span className="text-xs font-extrabold leading-tight">
+                          {bank.bankName}
+                        </span>
+                        <span className={`text-[10px] font-mono mt-0.5 ${isSelected ? 'text-rose-100' : 'text-slate-500'}`}>
+                          A/C {bank.accountNumber}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {errors.bankAccountId && (
+                  <p className="mt-1.5 text-[11px] text-rose-600 flex items-center gap-1 font-medium">
+                    <AlertCircle className="h-3 w-3 shrink-0" />
+                    {errors.bankAccountId}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Cheque Number / UTR / Reference ID <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={refNumber}
+                  onChange={(e) => setRefNumber(e.target.value)}
+                  placeholder={
+                    paymentMode === 'Cheque'
+                      ? 'Cheque # (e.g. CHQ-481902)'
+                      : 'Bank UTR / UPI Transaction Reference (e.g. UTR-SBIN0048291)'
+                  }
+                  className={`w-full rounded-xl border px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none ${
+                    errors.refNumber
+                      ? 'border-rose-400 bg-rose-50/50'
+                      : 'border-slate-300 bg-white focus:border-rose-600'
+                  }`}
+                />
+                {errors.refNumber && (
+                  <p className="mt-1 text-[11px] text-rose-600 flex items-center gap-1">
+                    <AlertCircle className="h-3 w-3" />
+                    {errors.refNumber}
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
