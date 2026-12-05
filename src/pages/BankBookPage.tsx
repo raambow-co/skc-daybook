@@ -37,7 +37,7 @@ interface BankRow extends Transaction {
 }
 
 export const BankBookPage: React.FC = () => {
-  const { transactions, bankAccounts, updateChequeStatus } = useAccounting();
+  const { transactions, bankAccounts, updateChequeStatus, companySettings } = useAccounting();
 
   // Modals state
   const [isContraModalOpen, setIsContraModalOpen] = useState(false);
@@ -309,6 +309,14 @@ export const BankBookPage: React.FC = () => {
           <p className="mt-1 text-xs text-slate-500 font-medium">
             Tracks UPI, bank transfers (NEFT/RTGS), cleared cheques, and cash deposits/withdrawals.
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-slate-700">
+              <span className="text-slate-400 font-sans">GSTIN:</span> {companySettings.gstin || 'N/A'}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-mono font-semibold text-slate-700">
+              <span className="text-slate-400 font-sans">Company PAN:</span> {companySettings.companyPan || 'N/A'}
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

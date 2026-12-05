@@ -36,6 +36,7 @@ export interface CompanySettings {
   regNumber: string;
   chitLicenseNumber: string;
   gstin: string;
+  companyPan: string;
   address: string;
   phone: string;
   email: string;
@@ -60,6 +61,7 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   regNumber: '12847/2018 (CIN: U65992AP2018PTC109845)',
   chitLicenseNumber: 'VSP/CF/2026/04',
   gstin: '37AAACS9402M1Z8',
+  companyPan: 'AAACS9402M',
   address: 'D.No: 12-4-19, Main Road, Near Gajuwaka Junction, Visakhapatnam - 530026, Andhra Pradesh',
   phone: '+91 891 2754321, +91 98480 12345',
   email: 'accounts@sivakaverichits.com',

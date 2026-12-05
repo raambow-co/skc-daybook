@@ -69,7 +69,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
                 </h1>
               </div>
               <p className="text-[11px] font-semibold text-slate-600 tracking-wide">
-                Govt. Regd. No: {companySettings.regNumber} &bull; Chit Fund License: {companySettings.chitLicenseNumber}
+                Govt. Regd. No: {companySettings.regNumber} &bull; Chit Fund License: {companySettings.chitLicenseNumber} &bull; GSTIN: {companySettings.gstin} &bull; PAN: {companySettings.companyPan}
               </p>
               <p className="text-[11px] text-slate-500">
                 {companySettings.address}

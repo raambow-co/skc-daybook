@@ -65,7 +65,7 @@ export const PrintReceiptModal: React.FC<PrintReceiptModalProps> = ({
               {companySettings.companyName}
             </h1>
             <p className="text-[10px] text-slate-600 font-medium">
-              CR No: {companySettings.chitLicenseNumber} &bull; CIN: {companySettings.regNumber} &bull; GSTIN: {companySettings.gstin}
+              CR No: {companySettings.chitLicenseNumber} &bull; CIN: {companySettings.regNumber} &bull; GSTIN: {companySettings.gstin} &bull; PAN: {companySettings.companyPan}
             </p>
             <p className="text-[10px] text-slate-500">
               {companySettings.address} &bull; Ph: {companySettings.phone}

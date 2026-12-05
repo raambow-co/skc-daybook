@@ -80,6 +80,9 @@ export const PrintDayBookModal: React.FC<PrintDayBookModalProps> = ({
             <p className="text-[10px] text-slate-600 font-medium">
               CR No: {companySettings.chitLicenseNumber} &bull; CIN: {companySettings.regNumber} &bull; {companySettings.branch}
             </p>
+            <p className="text-[10px] text-slate-600 font-mono font-semibold mt-0.5">
+              GSTIN: {companySettings.gstin} &bull; Company PAN: {companySettings.companyPan}
+            </p>
             <div className="inline-block mt-1.5 rounded bg-slate-900 px-3 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">
               DAY BOOK STATEMENT &bull; {dateLabel}
             </div>
