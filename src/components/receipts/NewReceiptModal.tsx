@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Search, CheckCircle2, AlertCircle, Printer, Save, Building2 } from 'lucide-react';
+import { X, Search, CheckCircle2, AlertCircle, Printer, Save, Building2, Users } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Customer } from '@/data/mockCustomers';
 import { Transaction } from '@/data/mockAccountingData';
@@ -36,6 +36,9 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
   const [date, setDate] = useState(() => getTodayISO());
   const [time, setTime] = useState('');
   
+  // Collection Mode: Individual Customer vs Agent Handover (No Chit Group)
+  const [receiptMode, setReceiptMode] = useState<'CUSTOMER' | 'AGENT_HANDOVER'>('CUSTOMER');
+
   // Customer selection
   const [customerSearch, setCustomerSearch] = useState('');
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
@@ -98,6 +101,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
       setTime(`${String(hours).padStart(2, '0')}:${minutes} ${ampm}`);
 
       // Reset form
+      setReceiptMode('CUSTOMER');
       setCustomerSearch('');
       setSelectedCustomer(null);
       setChitGroup('SKC-5L-50M');
@@ -144,7 +148,10 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
     const errs: { [key: string]: string } = {};
 
     if (!customerSearch.trim()) {
-      errs.customer = 'Customer name is required';
+      errs.customer =
+        receiptMode === 'AGENT_HANDOVER'
+          ? 'Agent name is required'
+          : 'Customer name is required';
     }
 
     const numAmount = parseFloat(amount);
@@ -176,10 +183,14 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
     const selectedBank = bankAccounts.find((b) => b.id === bankAccountId);
 
     const savedTxn = addReceipt({
-      customerName: customerSearch.trim(),
+      customerName:
+        receiptMode === 'AGENT_HANDOVER'
+          ? `Agent: ${customerSearch.trim()}`
+          : customerSearch.trim(),
       particulars: particulars.trim(),
-      chitGroup: chitGroup || '-',
-      ticketNumber: ticketNumber.trim() || '-',
+      chitGroup: receiptMode === 'AGENT_HANDOVER' ? '-' : chitGroup || '-',
+      ticketNumber: receiptMode === 'AGENT_HANDOVER' ? '-' : ticketNumber.trim() || '-',
+      category: receiptMode === 'AGENT_HANDOVER' ? 'Agent Collection' : 'Chit Collection',
       paymentMode,
       bankAccountId: paymentMode !== 'Cash' ? selectedBank?.id : undefined,
       bankAccountName: paymentMode !== 'Cash' ? selectedBank?.bankName : undefined,
@@ -226,6 +237,50 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
 
         {/* Form Body */}
         <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+          {/* Collection Type Toggle: Customer Receipt vs Agent Handover */}
+          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => {
+                setReceiptMode('CUSTOMER');
+                setParticulars('Chit Monthly Installment');
+                setChitGroup('SKC-5L-50M');
+                setTicketNumber('TK-01');
+                setErrors({});
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-all cursor-pointer ${
+                receiptMode === 'CUSTOMER'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Search className="h-3.5 w-3.5 text-blue-600" />
+              <span>Customer Receipt</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReceiptMode('AGENT_HANDOVER');
+                setSelectedCustomer(null);
+                setShowCustomerDropdown(false);
+                setCustomerSearch('');
+                setChitGroup('-');
+                setTicketNumber('-');
+                setParticulars('Agent Collection Handover (Multiple Payers)');
+                setCollectionSource('Field');
+                setErrors({});
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-all cursor-pointer ${
+                receiptMode === 'AGENT_HANDOVER'
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>Agent Handover (No Chit)</span>
+            </button>
+          </div>
+
           {/* Top Row: Date & Time, Received By */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
             <div>
@@ -253,33 +308,50 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
                 onChange={(e) => setRecordedBy(e.target.value)}
                 className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800"
               >
-                <option value="S. Murthy (Cashier)">S. Murthy (Cashier)</option>
-                <option value="P. Suresh (Agent)">P. Suresh (Agent)</option>
-                <option value="R. Narayana (Admin)">R. Narayana (Admin)</option>
+                <option value={`${activeEmployee.name} (${activeEmployee.designation})`}>
+                  {activeEmployee.name} ({activeEmployee.designation})
+                </option>
+                <option value="S. Murthy (Eluru Branch Staff)">S. Murthy (Eluru Branch Staff)</option>
+                <option value="A Balu (Chintalapudi Branch Staff)">A Balu (Chintalapudi Branch Staff)</option>
               </select>
             </div>
           </div>
 
-          {/* Searchable Customer Selection */}
+          {/* Searchable Customer Selection OR Agent Name */}
           <div className="relative">
             <label className="block text-xs font-bold text-slate-700 mb-1">
-              Customer / Subscriber Name <span className="text-rose-600">*</span>
+              {receiptMode === 'AGENT_HANDOVER'
+                ? 'Agent Name (Handed Over By)'
+                : 'Customer / Subscriber Name'}{' '}
+              <span className="text-rose-600">*</span>
             </label>
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              {receiptMode === 'AGENT_HANDOVER' ? (
+                <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-600" />
+              ) : (
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              )}
               <input
                 ref={customerInputRef}
                 type="text"
                 value={customerSearch}
                 onChange={(e) => {
                   setCustomerSearch(e.target.value);
-                  setShowCustomerDropdown(true);
-                  if (selectedCustomer && e.target.value !== selectedCustomer.name) {
-                    setSelectedCustomer(null);
+                  if (receiptMode === 'CUSTOMER') {
+                    setShowCustomerDropdown(true);
+                    if (selectedCustomer && e.target.value !== selectedCustomer.name) {
+                      setSelectedCustomer(null);
+                    }
                   }
                 }}
-                onFocus={() => setShowCustomerDropdown(true)}
-                placeholder="Search by name, phone (e.g. Ramesh, 9848...) or enter new name"
+                onFocus={() => {
+                  if (receiptMode === 'CUSTOMER') setShowCustomerDropdown(true);
+                }}
+                placeholder={
+                  receiptMode === 'AGENT_HANDOVER'
+                    ? 'Enter agent name (e.g. Raju, Suresh)...'
+                    : 'Search by name, phone (e.g. Ramesh, 9848...) or enter new name'
+                }
                 className={`w-full rounded border py-2 pl-9 pr-8 text-xs font-medium text-slate-900 focus:outline-none ${
                   errors.customer
                     ? 'border-rose-400 bg-rose-50/50'
@@ -346,46 +418,60 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
             )}
           </div>
 
-          {/* Chit Group & Ticket Number */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Chit Group Scheme
-              </label>
-              <select
-                value={chitGroup}
-                onChange={(e) => {
-                  const selectedCode = e.target.value;
-                  setChitGroup(selectedCode);
-                  const matchedGrp = chitGroups.find((g) => g.groupCode === selectedCode);
-                  if (matchedGrp && matchedGrp.monthlySubscription > 0) {
-                    setAmount(String(matchedGrp.monthlySubscription));
-                  }
-                }}
-                className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 font-medium focus:border-blue-600 focus:outline-none"
-              >
-                {chitGroups.map((g) => (
-                  <option key={g.groupCode} value={g.groupCode}>
-                    {g.groupCode} (₹ {(g.chitValue / 100000).toFixed(0)}L &bull; {g.durationMonths}M)
-                  </option>
-                ))}
-                <option value="GENERAL">GENERAL</option>
-              </select>
+          {/* Chit Group & Ticket Number (Customer mode only) */}
+          {receiptMode === 'AGENT_HANDOVER' ? (
+            <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs">
+              <div>
+                <span className="font-bold text-emerald-900">Agent Bulk Collection</span>
+                <p className="text-[11px] text-emerald-700 mt-0.5">
+                  Recorded directly into Today&apos;s Collections without a specific Chit Group or Ticket #.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                No Chit Group
+              </span>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Chit Group Scheme
+                </label>
+                <select
+                  value={chitGroup}
+                  onChange={(e) => {
+                    const selectedCode = e.target.value;
+                    setChitGroup(selectedCode);
+                    const matchedGrp = chitGroups.find((g) => g.groupCode === selectedCode);
+                    if (matchedGrp && matchedGrp.monthlySubscription > 0) {
+                      setAmount(String(matchedGrp.monthlySubscription));
+                    }
+                  }}
+                  className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 font-medium focus:border-blue-600 focus:outline-none"
+                >
+                  {chitGroups.map((g) => (
+                    <option key={g.groupCode} value={g.groupCode}>
+                      {g.groupCode} (₹ {(g.chitValue / 100000).toFixed(0)}L &bull; {g.durationMonths}M)
+                    </option>
+                  ))}
+                  <option value="GENERAL">GENERAL</option>
+                </select>
+              </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Ticket Number
-              </label>
-              <input
-                type="text"
-                value={ticketNumber}
-                onChange={(e) => setTicketNumber(e.target.value)}
-                placeholder="e.g. TK-14, 08"
-                className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 font-mono focus:border-blue-600 focus:outline-none"
-              />
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Ticket Number
+                </label>
+                <input
+                  type="text"
+                  value={ticketNumber}
+                  onChange={(e) => setTicketNumber(e.target.value)}
+                  placeholder="e.g. TK-14, 08"
+                  className="w-full rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 font-mono focus:border-blue-600 focus:outline-none"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Payment Particulars */}
           <div>
@@ -412,7 +498,19 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
 
             {/* Quick Particular Pills */}
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {['Chit Monthly Installment', 'Advance Subscription', 'Auction Bid Deposit', 'Late Fee / Penalty'].map((item) => (
+              {(receiptMode === 'AGENT_HANDOVER'
+                ? [
+                    'Agent Collection Handover (Multiple Payers)',
+                    'Field Recovery Bulk Settlement',
+                    'Daily Agent Collection',
+                  ]
+                : [
+                    'Chit Monthly Installment',
+                    'Advance Subscription',
+                    'Auction Bid Deposit',
+                    'Late Fee / Penalty',
+                  ]
+              ).map((item) => (
                 <button
                   type="button"
                   key={item}
