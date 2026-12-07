@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar';
 import { TopHeader } from './TopHeader';
 import { MobileBottomNav } from './MobileBottomNav';
 import { SaveLoginPrompt } from '@/components/auth/SaveLoginPrompt';
+import { DailyOpeningCashModal } from '@/components/common/DailyOpeningCashModal';
 
 export const AppLayout: React.FC = () => {
   // Desktop-first: expanded by default, collapses when user toggles
@@ -75,6 +76,9 @@ export const AppLayout: React.FC = () => {
 
       {/* Ask to Save Login Details after signing in */}
       <SaveLoginPrompt />
+
+      {/* Daily Opening Cash Prompt (asked once per day per branch) */}
+      <DailyOpeningCashModal />
     </div>
   );
 };

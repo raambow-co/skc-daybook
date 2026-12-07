@@ -45,6 +45,7 @@ export const DashboardPage: React.FC = () => {
     unreadDeletionAlertsCount,
     markAlertRead,
     markAllAlertsRead,
+    openDailyOpeningCashPrompt,
   } = useAccounting();
 
   // 1. Header: Date filter state
@@ -400,9 +401,18 @@ export const DashboardPage: React.FC = () => {
           <div className="mt-2 text-base sm:text-xl font-black text-blue-950 font-mono tabular-nums tracking-tight truncate">
             {formatIndianCurrency(financialSummary.openingCash)}
           </div>
-          <p className="mt-1 text-[10px] sm:text-[11px] text-slate-600 font-medium truncate">
-            Vault brought forward
-          </p>
+          <div className="mt-1 flex items-center justify-between gap-1">
+            <p className="text-[10px] sm:text-[11px] text-slate-600 font-medium truncate">
+              Today&apos;s starting cash
+            </p>
+            <button
+              type="button"
+              onClick={openDailyOpeningCashPrompt}
+              className="shrink-0 rounded-full border border-blue-200 bg-white px-2 py-0.5 text-[10px] font-bold text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer"
+            >
+              Edit
+            </button>
+          </div>
         </div>
 
         {/* Card 2: Today's Collections - Emerald Theme */}

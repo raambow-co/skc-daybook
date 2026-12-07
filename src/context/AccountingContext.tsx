@@ -121,6 +121,12 @@ interface AccountingContextType {
   showSaveLoginPrompt: boolean;
   openingCashBalance: number;
   setOpeningCashBalance: (amount: number) => void;
+  dailyOpeningCashMap: Record<string, Record<string, number>>;
+  needsDailyOpeningCash: boolean;
+  isOpeningCashPromptOpen: boolean;
+  openDailyOpeningCashPrompt: () => void;
+  closeDailyOpeningCashPrompt: () => void;
+  setDailyOpeningCash: (branch: BranchName, amount: number) => void;
   setActiveRole: (role: EmployeeRole) => void;
   setActiveEmployee: (emp: Employee) => void;
   login: (role: EmployeeRole, employee?: Employee, remember?: boolean) => void;
@@ -181,6 +187,7 @@ const COMPANY_SETTINGS_KEY = 'skc_company_settings_v3';
 const FINANCIAL_SETTINGS_KEY = 'skc_financial_settings_v3';
 const ACTIVITY_LOGS_KEY = 'skc_activity_logs_v3';
 const DELETION_ALERTS_KEY = 'skc_deletion_alerts_v1';
+const DAILY_OPENING_CASH_KEY = 'skc_daily_opening_cash_v1';
 const DEMO_ROLE_KEY = 'skc_demo_role_v3';
 const AUTH_SESSION_KEY = 'skc_is_authenticated_v1';
 const AUTH_EMP_ID_KEY = 'skc_auth_employee_id_v1';
@@ -506,6 +513,20 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return BASE_OPENING_CASH;
   });
 
+  const [dailyOpeningCashMap, setDailyOpeningCashMap] = useState<Record<string, Record<string, number>>>(() => {
+    try {
+      const saved = localStorage.getItem(DAILY_OPENING_CASH_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  });
+  const [isOpeningCashPromptOpen, setIsOpeningCashPromptOpen] = useState(false);
+
   const setOpeningCashBalance = (amount: number) => {
     setOpeningCashBalanceState(amount);
     syncStateToCloud('opening_cash', amount);
@@ -596,6 +617,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       // ignore
     }
   }, [deletionAlerts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DAILY_OPENING_CASH_KEY, JSON.stringify(dailyOpeningCashMap));
+    } catch {
+      // ignore
+    }
+  }, [dailyOpeningCashMap]);
 
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'synced' | 'syncing' | 'error'>('synced');
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
@@ -713,6 +742,11 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
             case 'opening_cash':
               if (typeof data.payload === 'number') {
                 setOpeningCashBalanceState(data.payload);
+              }
+              break;
+            case 'daily_opening_cash':
+              if (data.payload && typeof data.payload === 'object') {
+                setDailyOpeningCashMap(data.payload as Record<string, Record<string, number>>);
               }
               break;
           }
@@ -1569,6 +1603,57 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return activityLogs.filter((l) => (l.branch || 'Eluru') === effectiveBranch);
   }, [activityLogs, effectiveBranch]);
 
+  const todayIsoForOpening = getTodayISO();
+
+  const effectiveOpeningCashBalance = useMemo(() => {
+    const todayEntry = dailyOpeningCashMap[todayIsoForOpening];
+    if (effectiveBranch === 'ALL') {
+      if (todayEntry && (todayEntry.Eluru !== undefined || todayEntry.Chintalapudi !== undefined)) {
+        return (todayEntry.Eluru ?? 0) + (todayEntry.Chintalapudi ?? 0);
+      }
+      return openingCashBalance;
+    }
+    if (todayEntry && todayEntry[effectiveBranch] !== undefined) {
+      return todayEntry[effectiveBranch];
+    }
+    return openingCashBalance;
+  }, [dailyOpeningCashMap, todayIsoForOpening, effectiveBranch, openingCashBalance]);
+
+  const needsDailyOpeningCash = useMemo(() => {
+    if (!isAuthenticated) return false;
+    if (effectiveBranch === 'ALL') return false;
+    const todayEntry = dailyOpeningCashMap[todayIsoForOpening];
+    return todayEntry?.[effectiveBranch] === undefined;
+  }, [isAuthenticated, effectiveBranch, dailyOpeningCashMap, todayIsoForOpening]);
+
+  const setDailyOpeningCash = (branch: BranchName, amount: number) => {
+    const todayIso = getTodayISO();
+    const cleanAmount = Math.max(0, Number(amount) || 0);
+    setDailyOpeningCashMap((prev) => {
+      const next = {
+        ...prev,
+        [todayIso]: {
+          ...(prev[todayIso] || {}),
+          [branch]: cleanAmount,
+        },
+      };
+      syncStateToCloud('daily_opening_cash', next);
+      return next;
+    });
+    setIsOpeningCashPromptOpen(false);
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      branch,
+      action: 'SETTINGS_CHANGE',
+      module: 'Settings',
+      refNumber: `OPEN-${todayIso}`,
+      description: `[${branch}] Set opening cash for ${formatDateToIndian(todayIso)} to ₹${cleanAmount.toLocaleString('en-IN')}`,
+    });
+  };
+
+  const openDailyOpeningCashPrompt = () => setIsOpeningCashPromptOpen(true);
+  const closeDailyOpeningCashPrompt = () => setIsOpeningCashPromptOpen(false);
+
   // Real-time financial metrics for today
   const todayMetrics = useMemo(() => {
     let totalCollections = 0;
@@ -1619,7 +1704,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
     });
 
-    const openingCash = openingCashBalance;
+    const openingCash = effectiveOpeningCashBalance;
     // Cash in Hand: + Cash Receipts - Cash Payments - Cash Deposited into Bank + Cash Withdrawn from Bank
     const currentCashInHand =
       openingCash + cashCollections - cashPayments - cashDeposits + cashWithdrawals;
@@ -1645,7 +1730,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       totalBankReceipts,
       totalBankPayments,
     };
-  }, [visibleTransactions, openingCashBalance, bankAccounts]);
+  }, [visibleTransactions, effectiveOpeningCashBalance, bankAccounts]);
 
   return (
     <AccountingContext.Provider
@@ -1680,8 +1765,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         saveLoginDetails,
         dismissSaveLoginPrompt,
         logout,
-        openingCashBalance,
+        openingCashBalance: effectiveOpeningCashBalance,
         setOpeningCashBalance,
+        dailyOpeningCashMap,
+        needsDailyOpeningCash,
+        isOpeningCashPromptOpen,
+        openDailyOpeningCashPrompt,
+        closeDailyOpeningCashPrompt,
+        setDailyOpeningCash,
         addReceipt,
         addPayment,
         addContraTransfer,

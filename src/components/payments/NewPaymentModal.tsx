@@ -114,9 +114,6 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
       errs.amount = 'Please enter a valid payment amount';
     } else if (numAmount <= 0) {
       errs.amount = 'Amount must be greater than ₹ 0 (positive value)';
-    } else if (paymentMode === 'Cash' && numAmount > todayMetrics.currentCashInHand) {
-      // Cash payment cannot exceed available cash in hand
-      errs.amount = `Cash payment of ${formatIndianCurrency(numAmount)} exceeds available Cash in Hand (${formatIndianCurrency(todayMetrics.currentCashInHand)}). Please use Bank/UPI or adjust amount.`;
     }
 
     if (!particulars.trim()) {
@@ -419,6 +416,16 @@ export const NewPaymentModal: React.FC<NewPaymentModalProps> = ({
                   <span>{errors.amount}</span>
                 </div>
               )}
+              {!errors.amount &&
+                paymentMode === 'Cash' &&
+                parseFloat(amount) > todayMetrics.currentCashInHand && (
+                  <div className="mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-start gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      Exceeds counter cash ({formatIndianCurrency(todayMetrics.currentCashInHand)}) — will be covered from Bank / Reserves.
+                    </span>
+                  </div>
+                )}
             </div>
 
             <div>
