@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Search, CheckCircle2, AlertCircle, Printer, Save, Building2, Users } from 'lucide-react';
+import { X, Search, CheckCircle2, AlertCircle, Printer, Save, Building2, Users, FileText } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Customer } from '@/data/mockCustomers';
 import { Transaction } from '@/data/mockAccountingData';
@@ -37,7 +37,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
   const [time, setTime] = useState('');
   
   // Collection Mode: Individual Customer vs Agent Handover (No Chit Group)
-  const [receiptMode, setReceiptMode] = useState<'CUSTOMER' | 'AGENT_HANDOVER'>('CUSTOMER');
+  const [receiptMode, setReceiptMode] = useState<'CUSTOMER' | 'AGENT_HANDOVER' | 'MISCELLANEOUS'>('CUSTOMER');
 
   // Customer selection
   const [customerSearch, setCustomerSearch] = useState('');
@@ -151,7 +151,9 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
       errs.customer =
         receiptMode === 'AGENT_HANDOVER'
           ? 'Agent name is required'
-          : 'Customer name is required';
+          : receiptMode === 'MISCELLANEOUS'
+            ? 'Payer / Source name is required'
+            : 'Customer name is required';
     }
 
     const numAmount = parseFloat(amount);
@@ -188,9 +190,14 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
           ? `Agent: ${customerSearch.trim()}`
           : customerSearch.trim(),
       particulars: particulars.trim(),
-      chitGroup: receiptMode === 'AGENT_HANDOVER' ? '-' : chitGroup || '-',
-      ticketNumber: receiptMode === 'AGENT_HANDOVER' ? '-' : ticketNumber.trim() || '-',
-      category: receiptMode === 'AGENT_HANDOVER' ? 'Agent Collection' : 'Chit Collection',
+      chitGroup: receiptMode === 'CUSTOMER' ? chitGroup || '-' : '-',
+      ticketNumber: receiptMode === 'CUSTOMER' ? ticketNumber.trim() || '-' : '-',
+      category:
+        receiptMode === 'AGENT_HANDOVER'
+          ? 'Agent Collection'
+          : receiptMode === 'MISCELLANEOUS'
+            ? 'Miscellaneous'
+            : 'Chit Collection',
       paymentMode,
       bankAccountId: paymentMode !== 'Cash' ? selectedBank?.id : undefined,
       bankAccountName: paymentMode !== 'Cash' ? selectedBank?.bankName : undefined,
@@ -237,8 +244,8 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
 
         {/* Form Body */}
         <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-          {/* Collection Type Toggle: Customer Receipt vs Agent Handover */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-slate-100 p-1 border border-slate-200">
+          {/* Collection Type Toggle: Customer Receipt vs Agent Handover vs Miscellaneous */}
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               onClick={() => {
@@ -248,14 +255,14 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
                 setTicketNumber('TK-01');
                 setErrors({});
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
                 receiptMode === 'CUSTOMER'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Search className="h-3.5 w-3.5 text-blue-600" />
-              <span>Customer Receipt</span>
+              <Search className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+              <span className="truncate">Customer</span>
             </button>
             <button
               type="button"
@@ -270,14 +277,36 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
                 setCollectionSource('Field');
                 setErrors({});
               }}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
                 receiptMode === 'AGENT_HANDOVER'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <Users className="h-3.5 w-3.5" />
-              <span>Agent Handover (No Chit)</span>
+              <Users className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Agent Handover</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setReceiptMode('MISCELLANEOUS');
+                setSelectedCustomer(null);
+                setShowCustomerDropdown(false);
+                setCustomerSearch('');
+                setChitGroup('-');
+                setTicketNumber('-');
+                setParticulars('Miscellaneous Income / Other Receipt');
+                setCollectionSource('Office');
+                setErrors({});
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-[11px] sm:text-xs font-bold transition-all cursor-pointer ${
+                receiptMode === 'MISCELLANEOUS'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Miscellaneous</span>
             </button>
           </div>
 
@@ -322,12 +351,16 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
             <label className="block text-xs font-bold text-slate-700 mb-1">
               {receiptMode === 'AGENT_HANDOVER'
                 ? 'Agent Name (Handed Over By)'
-                : 'Customer / Subscriber Name'}{' '}
+                : receiptMode === 'MISCELLANEOUS'
+                  ? 'Payer / Source Name'
+                  : 'Customer / Subscriber Name'}{' '}
               <span className="text-rose-600">*</span>
             </label>
             <div className="relative">
               {receiptMode === 'AGENT_HANDOVER' ? (
                 <Users className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-600" />
+              ) : receiptMode === 'MISCELLANEOUS' ? (
+                <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-600" />
               ) : (
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               )}
@@ -350,7 +383,9 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
                 placeholder={
                   receiptMode === 'AGENT_HANDOVER'
                     ? 'Enter agent name (e.g. Raju, Suresh)...'
-                    : 'Search by name, phone (e.g. Ramesh, 9848...) or enter new name'
+                    : receiptMode === 'MISCELLANEOUS'
+                      ? 'Enter payer / source name (e.g. Scrap Sale, Interest, Refund)...'
+                      : 'Search by name, phone (e.g. Ramesh, 9848...) or enter new name'
                 }
                 className={`w-full rounded border py-2 pl-9 pr-8 text-xs font-medium text-slate-900 focus:outline-none ${
                   errors.customer
@@ -431,6 +466,18 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
                 No Chit Group
               </span>
             </div>
+          ) : receiptMode === 'MISCELLANEOUS' ? (
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs">
+              <div>
+                <span className="font-bold text-amber-900">Miscellaneous Receipt</span>
+                <p className="text-[11px] text-amber-800 mt-0.5">
+                  Other office income / sundry receipt without a Chit Group or Ticket #.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white border border-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                Miscellaneous
+              </span>
+            </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -504,12 +551,19 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
                     'Field Recovery Bulk Settlement',
                     'Daily Agent Collection',
                   ]
-                : [
-                    'Chit Monthly Installment',
-                    'Advance Subscription',
-                    'Auction Bid Deposit',
-                    'Late Fee / Penalty',
-                  ]
+                : receiptMode === 'MISCELLANEOUS'
+                  ? [
+                      'Miscellaneous Income / Other Receipt',
+                      'Form / Processing Fee',
+                      'Interest / Bank Return',
+                      'Expense Refund / Recovery',
+                    ]
+                  : [
+                      'Chit Monthly Installment',
+                      'Advance Subscription',
+                      'Auction Bid Deposit',
+                      'Late Fee / Penalty',
+                    ]
               ).map((item) => (
                 <button
                   type="button"

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, ArrowDownRight, ArrowUpLeft, ArrowRightLeft, AlertTriangle } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
-import { formatIndianCurrency, getTodayISO } from '@/utils/formatters';
+import { getTodayISO } from '@/utils/formatters';
 
 interface ContraTransferModalProps {
   isOpen: boolean;
@@ -16,7 +16,7 @@ export const ContraTransferModal: React.FC<ContraTransferModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const { bankAccounts, addContraTransfer, todayMetrics } = useAccounting();
+  const { bankAccounts, addContraTransfer } = useAccounting();
 
   const [activeTab, setActiveTab] = useState<ContraType>('CONTRA_DEPOSIT');
   const [bankAccountId, setBankAccountId] = useState(bankAccounts[0]?.id || 'BANK-01');
@@ -49,14 +49,6 @@ export const ContraTransferModal: React.FC<ContraTransferModalProps> = ({
     const numAmount = parseFloat(amount);
     if (!amount || isNaN(numAmount) || numAmount <= 0) {
       setError('Please enter a valid transfer amount greater than ₹ 0');
-      return;
-    }
-
-    // Cash Deposit overdraft check
-    if (activeTab === 'CONTRA_DEPOSIT' && numAmount > todayMetrics.currentCashInHand) {
-      setError(
-        `Cannot deposit ${formatIndianCurrency(numAmount)}. Available physical cash in vault is only ${formatIndianCurrency(todayMetrics.currentCashInHand)}.`
-      );
       return;
     }
 
@@ -206,11 +198,6 @@ export const ContraTransferModal: React.FC<ContraTransferModalProps> = ({
                 autoFocus
               />
             </div>
-            {activeTab === 'CONTRA_DEPOSIT' && (
-              <p className="mt-1 text-[10px] text-slate-500 font-mono">
-                Available Cash in Vault: {formatIndianCurrency(todayMetrics.currentCashInHand)}
-              </p>
-            )}
           </div>
 
           {/* Bank Accounts */}
