@@ -6,13 +6,14 @@
 export const formatIndianCurrency = (amount: number, showDecimals = true): string => {
   if (isNaN(amount)) return '₹ 0.00';
   
+  const isNegative = amount < 0;
   const absAmount = Math.abs(amount);
   const formatted = absAmount.toLocaleString('en-IN', {
     minimumFractionDigits: showDecimals ? 2 : 0,
     maximumFractionDigits: showDecimals ? 2 : 0,
   });
 
-  return `₹ ${formatted}`;
+  return isNegative ? `-₹ ${formatted}` : `₹ ${formatted}`;
 };
 
 export const formatDateToIndian = (dateInput: string | Date): string => {

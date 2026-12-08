@@ -16,6 +16,7 @@ import {
   Edit2,
   Check,
   Camera,
+  Trash2,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -25,6 +26,7 @@ import { PrintDayBookModal } from '@/components/daybook/PrintDayBookModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
 import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
+import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
 
 type DatePresetType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'CUSTOM' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'RECEIPT' | 'PAYMENT';
@@ -36,7 +38,7 @@ interface ChronologicalRow extends Transaction {
 }
 
 export const DayBookPage: React.FC = () => {
-  const { transactions, openingCashBalance, setOpeningCashBalance } = useAccounting();
+  const { transactions, openingCashBalance, setOpeningCashBalance, dailyOpeningCashMap, effectiveBranch, activeRole } = useAccounting();
 
   // Filters State
   const [datePreset, setDatePreset] = useState<DatePresetType>('TODAY');
@@ -56,6 +58,7 @@ export const DayBookPage: React.FC = () => {
   const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
   const [selectedReceiptDetail, setSelectedReceiptDetail] = useState<Transaction | null>(null);
   const [selectedPaymentDetail, setSelectedPaymentDetail] = useState<Transaction | null>(null);
+  const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
 
   // Editable Opening Cash Balance Modal/Popover state
   const [isEditingOpeningCash, setIsEditingOpeningCash] = useState(false);
@@ -92,6 +95,25 @@ export const DayBookPage: React.FC = () => {
     return hours * 60 + minutes;
   };
 
+  const effectiveDayOpeningCash = useMemo(() => {
+    let targetDate: string | null = null;
+    if (datePreset === 'YESTERDAY') targetDate = getYesterdayISO();
+    else if (datePreset === 'CUSTOM') targetDate = customStartDate;
+
+    if (targetDate) {
+      const entry = dailyOpeningCashMap[targetDate];
+      if (entry) {
+        if (effectiveBranch === 'ALL') {
+          return (entry.Eluru ?? 0) + (entry.Chintalapudi ?? 0);
+        }
+        if (entry[effectiveBranch] !== undefined) {
+          return entry[effectiveBranch];
+        }
+      }
+    }
+    return openingCashBalance;
+  }, [datePreset, customStartDate, dailyOpeningCashMap, effectiveBranch, openingCashBalance]);
+
   // 2. Sort chronologically and compute accurate Running Cash Balance
   const chronologicalDayRows = useMemo(() => {
     // Sort ascending by date, then time
@@ -102,7 +124,7 @@ export const DayBookPage: React.FC = () => {
       return parseTimeMinutes(a.time) - parseTimeMinutes(b.time);
     });
 
-    let currentCash = openingCashBalance;
+    let currentCash = effectiveDayOpeningCash;
     const computedRows: ChronologicalRow[] = [];
 
     sorted.forEach((txn, index) => {
@@ -127,7 +149,7 @@ export const DayBookPage: React.FC = () => {
     });
 
     return computedRows;
-  }, [dateScopedTransactions, openingCashBalance]);
+  }, [dateScopedTransactions, effectiveDayOpeningCash]);
 
   // 3. Summary metrics for the entire scoped period
   const dayBookSummary = useMemo(() => {
@@ -152,7 +174,7 @@ export const DayBookPage: React.FC = () => {
       }
     });
 
-    const openingCash = openingCashBalance;
+    const openingCash = effectiveDayOpeningCash;
     const closingCash = openingCash + totalCashIn - totalCashOut;
 
     return {
@@ -162,7 +184,7 @@ export const DayBookPage: React.FC = () => {
       closingCash,
       totalCount: chronologicalDayRows.length,
     };
-  }, [chronologicalDayRows, openingCashBalance]);
+  }, [chronologicalDayRows, effectiveDayOpeningCash]);
 
   // 4. Apply Secondary Filters (Search, Type, Mode, Employee)
   const filteredRows = useMemo(() => {
@@ -833,6 +855,16 @@ export const DayBookPage: React.FC = () => {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
+                          {(activeRole === 'Admin' || row.date === getTodayISO()) && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetTxn(row)}
+                              className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                              title={activeRole === 'Admin' ? 'Delete entry' : "Delete today's entry (notifies Admin)"}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -968,6 +1000,11 @@ export const DayBookPage: React.FC = () => {
         title={`${previewPhotoTxn?.customerName || 'Transaction'} — Proof Photo`}
         subtitle={previewPhotoTxn?.receiptNumber || previewPhotoTxn?.voucherNumber || previewPhotoTxn?.id}
         onClose={() => setPreviewPhotoTxn(null)}
+      />
+
+      <DeleteTransactionModal
+        transaction={deleteTargetTxn}
+        onClose={() => setDeleteTargetTxn(null)}
       />
     </div>
   );

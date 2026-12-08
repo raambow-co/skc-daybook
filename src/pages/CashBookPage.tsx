@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Edit2,
   Check,
+  Trash2,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -22,6 +23,7 @@ import { exportToCSV } from '@/utils/csvExport';
 import { PrintCashBookModal } from '@/components/cashbook/PrintCashBookModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
+import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
 
 type DatePresetType = 'TODAY' | 'YESTERDAY' | 'MONTH' | 'CUSTOM';
 
@@ -31,7 +33,7 @@ interface CashRow extends Transaction {
 }
 
 export const CashBookPage: React.FC = () => {
-  const { transactions, openingCashBalance, setOpeningCashBalance } = useAccounting();
+  const { transactions, openingCashBalance, setOpeningCashBalance, dailyOpeningCashMap, effectiveBranch, activeRole } = useAccounting();
 
   // Filters State
   const [datePreset, setDatePreset] = useState<DatePresetType>('TODAY');
@@ -47,6 +49,7 @@ export const CashBookPage: React.FC = () => {
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState<Transaction | null>(null);
   const [selectedPayment, setSelectedPayment] = useState<Transaction | null>(null);
+  const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
 
   // Editable Opening Cash
   const [isEditingOpeningCash, setIsEditingOpeningCash] = useState(false);
@@ -99,18 +102,22 @@ export const CashBookPage: React.FC = () => {
       });
   }, [transactions]);
 
-  // 2. Carry Forward Calculation:
-  // Calculate opening balance before the selected start date by aggregating prior cash flows
+  // 2. Period Opening & Running Cash Calculation:
+  // Keep Opening Cash Balance completely separate from prior debits/credits so
+  // daily opening cash entered by the branch is never altered by prior debits.
   const { periodOpeningCash, inPeriodCashRows, totalCashReceived, totalCashPaid, periodClosingCash } =
     useMemo(() => {
-      let priorNetCash = 0;
-      const priorTxns = allCashTransactions.filter((t) => t.date < dateRange.start);
-      priorTxns.forEach((t) => {
-        if (t.type === 'RECEIPT' || t.type === 'CONTRA_WITHDRAWAL') priorNetCash += t.moneyIn;
-        else priorNetCash -= t.moneyOut;
-      });
-
-      const openingForPeriod = openingCashBalance + priorNetCash;
+      let openingForPeriod = openingCashBalance;
+      if (datePreset !== 'TODAY') {
+        const startEntry = dailyOpeningCashMap[dateRange.start];
+        if (startEntry) {
+          if (effectiveBranch === 'ALL') {
+            openingForPeriod = (startEntry.Eluru ?? 0) + (startEntry.Chintalapudi ?? 0);
+          } else if (startEntry[effectiveBranch] !== undefined) {
+            openingForPeriod = startEntry[effectiveBranch];
+          }
+        }
+      }
 
       // Filter transactions within the selected range
       const periodTxns = allCashTransactions.filter(
@@ -144,7 +151,7 @@ export const CashBookPage: React.FC = () => {
         totalCashPaid: cashOut,
         periodClosingCash: running,
       };
-    }, [allCashTransactions, dateRange, openingCashBalance]);
+    }, [allCashTransactions, dateRange, datePreset, openingCashBalance, dailyOpeningCashMap, effectiveBranch]);
 
   // 3. Search Filter
   const filteredRows = useMemo(() => {
@@ -671,14 +678,26 @@ export const CashBookPage: React.FC = () => {
 
                       {/* Actions */}
                       <td className="py-2.5 px-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => handleRowClick(row)}
-                          className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-                          title="View Voucher Details"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleRowClick(row)}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                            title="View Voucher Details"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          {(activeRole === 'Admin' || row.date === getTodayISO()) && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetTxn(row)}
+                              className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                              title={activeRole === 'Admin' ? 'Delete entry' : "Delete today's entry (notifies Admin)"}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -805,6 +824,11 @@ export const CashBookPage: React.FC = () => {
       <PrintPaymentVoucherModal
         payment={selectedPayment}
         onClose={() => setSelectedPayment(null)}
+      />
+
+      <DeleteTransactionModal
+        transaction={deleteTargetTxn}
+        onClose={() => setDeleteTargetTxn(null)}
       />
     </div>
   );

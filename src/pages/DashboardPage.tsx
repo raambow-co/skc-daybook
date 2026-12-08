@@ -36,6 +36,7 @@ export const DashboardPage: React.FC = () => {
   const {
     transactions,
     openingCashBalance,
+    dailyOpeningCashMap,
     bankAccounts,
     activeRole,
     selectedBranch,
@@ -90,7 +91,17 @@ export const DashboardPage: React.FC = () => {
 
   // 2. Financial Summary Cards Calculations (Consistent Financial Math)
   const financialSummary = useMemo(() => {
-    const openingCash = openingCashBalance;
+    let openingCash = openingCashBalance;
+    if (dateFilter === 'YESTERDAY') {
+      const yEntry = dailyOpeningCashMap[yesterdayISO];
+      if (yEntry) {
+        if (effectiveBranch === 'ALL') {
+          openingCash = (yEntry.Eluru ?? 0) + (yEntry.Chintalapudi ?? 0);
+        } else if (yEntry[effectiveBranch] !== undefined) {
+          openingCash = yEntry[effectiveBranch];
+        }
+      }
+    }
     const baseOpeningBank = bankAccounts.reduce((sum, b) => sum + b.openingBalance, 0);
     
     let totalCollections = 0;
@@ -154,7 +165,7 @@ export const DashboardPage: React.FC = () => {
       cashCollections,
       cashPayments,
     };
-  }, [dateFilteredTransactions, openingCashBalance, bankAccounts]);
+  }, [dateFilteredTransactions, openingCashBalance, dailyOpeningCashMap, dateFilter, yesterdayISO, effectiveBranch, bankAccounts]);
 
   // Filter by Search Query & Transaction Type
   const filteredTransactions = useMemo(() => {

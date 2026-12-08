@@ -126,7 +126,7 @@ interface AccountingContextType {
   isOpeningCashPromptOpen: boolean;
   openDailyOpeningCashPrompt: () => void;
   closeDailyOpeningCashPrompt: () => void;
-  setDailyOpeningCash: (branch: BranchName, amount: number) => void;
+  setDailyOpeningCash: (branch: BranchName, amount: number, dateIso?: string) => void;
   setActiveRole: (role: EmployeeRole) => void;
   setActiveEmployee: (emp: Employee) => void;
   login: (role: EmployeeRole, employee?: Employee, remember?: boolean) => void;
@@ -629,6 +629,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'synced' | 'syncing' | 'error'>('synced');
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
   const pendingTxnWritesRef = useRef<Map<string, Transaction>>(new Map());
+  const pendingTxnDeletesRef = useRef<Set<string>>(new Set());
 
   // Firestore real-time cloud sync helpers
   const syncDocToCloud = (collectionName: string, docId: string, data: unknown) => {
@@ -663,7 +664,9 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const unsubTxns = onSnapshot(
       collection(db, 'skc_transactions'),
       (snapshot) => {
-        const cloudTxns = snapshot.docs.map((d) => d.data() as Transaction);
+        const cloudTxns = snapshot.docs
+          .map((d) => d.data() as Transaction)
+          .filter((t) => !pendingTxnDeletesRef.current.has(t.id));
         const cloudIds = new Set(cloudTxns.map((t) => t.id));
         const merged = [...cloudTxns];
         pendingTxnWritesRef.current.forEach((pendingTxn, id) => {
@@ -1463,7 +1466,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           message: "Only today's entries can be deleted by staff. Please contact Admin for older entries.",
         };
       }
-      if (txnBranch !== effectiveBranch) {
+      if (txn.branch && txn.branch !== effectiveBranch) {
         return {
           ok: false,
           message: 'You can only delete entries from your own branch.',
@@ -1471,11 +1474,23 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       }
     }
 
+    pendingTxnWritesRef.current.delete(txnId);
+    pendingTxnDeletesRef.current.add(txnId);
     setTransactions((prev) => prev.filter((t) => t.id !== txnId));
     if (db) {
-      deleteDoc(doc(db, 'skc_transactions', txnId)).catch((err) =>
-        console.warn('[Firestore] deleteTransaction error:', err)
-      );
+      setCloudSyncStatus('syncing');
+      deleteDoc(doc(db, 'skc_transactions', txnId))
+        .then(() => {
+          pendingTxnDeletesRef.current.delete(txnId);
+          setCloudSyncStatus('synced');
+          setLastSyncError(null);
+        })
+        .catch((err) => {
+          pendingTxnDeletesRef.current.delete(txnId);
+          console.warn('[Firestore] deleteTransaction error:', err);
+          setCloudSyncStatus('error');
+          setLastSyncError(err instanceof Error ? err.message : 'Cloud delete failed');
+        });
     }
 
     const voucherNumber = txn.receiptNumber || txn.voucherNumber || txn.id;
@@ -1626,14 +1641,14 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     return todayEntry?.[effectiveBranch] === undefined;
   }, [isAuthenticated, effectiveBranch, dailyOpeningCashMap, todayIsoForOpening]);
 
-  const setDailyOpeningCash = (branch: BranchName, amount: number) => {
-    const todayIso = getTodayISO();
+  const setDailyOpeningCash = (branch: BranchName, amount: number, dateIso?: string) => {
+    const targetIso = dateIso || getTodayISO();
     const cleanAmount = Math.max(0, Number(amount) || 0);
     setDailyOpeningCashMap((prev) => {
       const next = {
         ...prev,
-        [todayIso]: {
-          ...(prev[todayIso] || {}),
+        [targetIso]: {
+          ...(prev[targetIso] || {}),
           [branch]: cleanAmount,
         },
       };
@@ -1646,8 +1661,8 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       branch,
       action: 'SETTINGS_CHANGE',
       module: 'Settings',
-      refNumber: `OPEN-${todayIso}`,
-      description: `[${branch}] Set opening cash for ${formatDateToIndian(todayIso)} to ₹${cleanAmount.toLocaleString('en-IN')}`,
+      refNumber: `OPEN-${targetIso}`,
+      description: `[${branch}] Set opening cash for ${formatDateToIndian(targetIso)} to ₹${cleanAmount.toLocaleString('en-IN')}`,
     });
   };
 

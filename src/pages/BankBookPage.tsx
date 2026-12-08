@@ -16,6 +16,7 @@ import {
   Clock,
   AlertCircle,
   Eye,
+  Trash2,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -26,6 +27,7 @@ import { ManageBankAccountsModal } from '@/components/bankbook/ManageBankAccount
 import { PrintBankBookModal } from '@/components/bankbook/PrintBankBookModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
+import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
 
 type DatePresetType = 'TODAY' | 'YESTERDAY' | 'MONTH' | 'CUSTOM';
 type TxnTypeFilter = 'ALL' | 'IN' | 'OUT';
@@ -37,7 +39,7 @@ interface BankRow extends Transaction {
 }
 
 export const BankBookPage: React.FC = () => {
-  const { transactions, bankAccounts, updateChequeStatus, companySettings } = useAccounting();
+  const { transactions, bankAccounts, updateChequeStatus, companySettings, activeRole } = useAccounting();
 
   // Modals state
   const [isContraModalOpen, setIsContraModalOpen] = useState(false);
@@ -45,6 +47,7 @@ export const BankBookPage: React.FC = () => {
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [selectedReceiptDetail, setSelectedReceiptDetail] = useState<Transaction | null>(null);
   const [selectedPaymentDetail, setSelectedPaymentDetail] = useState<Transaction | null>(null);
+  const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
 
   // Filters state
   const [datePreset, setDatePreset] = useState<DatePresetType>('TODAY');
@@ -828,14 +831,26 @@ export const BankBookPage: React.FC = () => {
 
                       {/* Actions */}
                       <td className="py-2.5 px-2 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => handleRowClick(row)}
-                          className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
-                          title="View Details"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleRowClick(row)}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+                            title="View Details"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          {(activeRole === 'Admin' || row.date === getTodayISO()) && (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetTxn(row)}
+                              className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                              title={activeRole === 'Admin' ? 'Delete entry' : "Delete today's entry (notifies Admin)"}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -976,6 +991,11 @@ export const BankBookPage: React.FC = () => {
       <PrintPaymentVoucherModal
         payment={selectedPaymentDetail}
         onClose={() => setSelectedPaymentDetail(null)}
+      />
+
+      <DeleteTransactionModal
+        transaction={deleteTargetTxn}
+        onClose={() => setDeleteTargetTxn(null)}
       />
     </div>
   );
