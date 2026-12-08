@@ -778,6 +778,7 @@ export const ReportsPage: React.FC = () => {
         isOpen={isPrintModalOpen}
         report={report}
         onClose={() => setIsPrintModalOpen(false)}
+        onExportCSV={handleExportCSV}
       />
     </div>
   );

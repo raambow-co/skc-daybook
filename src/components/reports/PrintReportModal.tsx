@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer, Building2, Download } from 'lucide-react';
+import { X, Printer, Building2, Download, FileSpreadsheet } from 'lucide-react';
 import { GeneratedReport } from '@/utils/reportGenerators';
 import { formatIndianCurrency } from '@/utils/formatters';
 import { useAccounting } from '@/context/AccountingContext';
@@ -8,9 +8,10 @@ interface PrintReportModalProps {
   isOpen: boolean;
   report: GeneratedReport | null;
   onClose: () => void;
+  onExportCSV?: () => void;
 }
 
-export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, report, onClose }) => {
+export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, report, onClose, onExportCSV }) => {
   const { companySettings } = useAccounting();
 
   if (!isOpen || !report) return null;
@@ -30,19 +31,30 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
               Print & PDF Preview &bull; {report.title}
             </h3>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onExportCSV && (
+              <button
+                onClick={onExportCSV}
+                type="button"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800 shadow-2xs hover:bg-emerald-100 transition-colors cursor-pointer"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                <span>Download Excel (CSV)</span>
+              </button>
+            )}
             <button
               onClick={handlePrint}
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors"
+              title="Opens print dialog — choose 'Save as PDF' as Destination"
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
             >
               <Download className="h-4 w-4 text-slate-500" />
-              <span>Save as PDF</span>
+              <span>Save as PDF (via Print)</span>
             </button>
             <button
               onClick={handlePrint}
               type="button"
-              className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition-colors cursor-pointer"
             >
               <Printer className="h-4 w-4" />
               <span>Print Report</span>
@@ -55,6 +67,13 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
               <X className="h-5 w-5" />
             </button>
           </div>
+        </div>
+
+        {/* PDF Save Hint Banner */}
+        <div className="no-print border-b border-blue-100 bg-blue-50/70 px-6 py-2 text-[11px] text-blue-900 flex items-center justify-between gap-2">
+          <span>
+            <strong>Tip:</strong> Click <strong>Download Excel (CSV)</strong> for instant file download, or in the Print popup set <strong>Destination &rarr; Save as PDF</strong>.
+          </span>
         </div>
 
         {/* Printable Document Area */}
