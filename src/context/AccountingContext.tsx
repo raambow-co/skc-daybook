@@ -111,6 +111,10 @@ interface AccountingContextType {
   markAlertRead: (alertId: string) => void;
   markAllAlertsRead: () => void;
   deleteTransaction: (txnId: string, reason?: string) => { ok: boolean; message: string };
+  updateTransaction: (
+    txnId: string,
+    updates: Partial<Transaction>
+  ) => { ok: boolean; message: string };
   activeRole: EmployeeRole;
   activeEmployee: Employee;
   selectedBranch: BranchFilter;
@@ -1543,6 +1547,56 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
   };
 
+  // Update an existing Receipt or Payment entry
+  const updateTransaction = (
+    txnId: string,
+    updates: Partial<Transaction>
+  ): { ok: boolean; message: string } => {
+    const existing = transactions.find((t) => t.id === txnId);
+    if (!existing) {
+      return { ok: false, message: 'Transaction not found.' };
+    }
+
+    const txnBranch: BranchName = existing.branch || 'Eluru';
+    if (activeRole !== 'Admin' && existing.branch && txnBranch !== effectiveBranch) {
+      return {
+        ok: false,
+        message: 'You can only edit entries from your own branch.',
+      };
+    }
+
+    const updated: Transaction = {
+      ...existing,
+      ...updates,
+      id: existing.id,
+      type: existing.type,
+    };
+
+    pendingTxnWritesRef.current.set(updated.id, updated);
+    setTransactions((prev) => prev.map((t) => (t.id === txnId ? updated : t)));
+    syncDocToCloud('skc_transactions', updated.id, updated);
+
+    const voucherNumber = updated.receiptNumber || updated.voucherNumber || updated.id;
+    const oldAmount = existing.type === 'RECEIPT' ? existing.moneyIn : existing.moneyOut;
+    const newAmount = updated.type === 'RECEIPT' ? updated.moneyIn : updated.moneyOut;
+    const moduleName =
+      updated.type === 'RECEIPT' ? 'Receipts' : updated.type === 'PAYMENT' ? 'Payments' : 'Bank Book';
+
+    logActivity({
+      employeeName: `${activeEmployee.name} (${activeEmployee.designation})`,
+      branch: updated.branch || txnBranch,
+      action: 'UPDATE',
+      module: moduleName,
+      refNumber: voucherNumber,
+      description: `[${updated.branch || txnBranch}] EDITED ${updated.type} ${voucherNumber} (${updated.customerName}) ₹${oldAmount.toLocaleString('en-IN')} -> ₹${newAmount.toLocaleString('en-IN')}`,
+    });
+
+    return {
+      ok: true,
+      message: `${voucherNumber} updated successfully.`,
+    };
+  };
+
   const markAlertRead = (alertId: string) => {
     setDeletionAlerts((prev) =>
       prev.map((a) => (a.id === alertId ? { ...a, isRead: true } : a))
@@ -1766,6 +1820,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         markAlertRead,
         markAllAlertsRead,
         deleteTransaction,
+        updateTransaction,
         activeRole,
         setActiveRole,
         activeEmployee,

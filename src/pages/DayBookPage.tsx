@@ -27,6 +27,7 @@ import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
 import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
 import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
+import { EditTransactionModal } from '@/components/common/EditTransactionModal';
 
 type DatePresetType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'CUSTOM' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'RECEIPT' | 'PAYMENT';
@@ -59,6 +60,7 @@ export const DayBookPage: React.FC = () => {
   const [selectedReceiptDetail, setSelectedReceiptDetail] = useState<Transaction | null>(null);
   const [selectedPaymentDetail, setSelectedPaymentDetail] = useState<Transaction | null>(null);
   const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
+  const [editTargetTxn, setEditTargetTxn] = useState<Transaction | null>(null);
 
   // Editable Opening Cash Balance Modal/Popover state
   const [isEditingOpeningCash, setIsEditingOpeningCash] = useState(false);
@@ -855,6 +857,16 @@ export const DayBookPage: React.FC = () => {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
+                          {(row.type === 'RECEIPT' || row.type === 'PAYMENT') && (
+                            <button
+                              type="button"
+                              onClick={() => setEditTargetTxn(row)}
+                              className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                              title="Edit entry"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                           {(activeRole === 'Admin' || row.date === getTodayISO()) && (
                             <button
                               type="button"
@@ -1005,6 +1017,11 @@ export const DayBookPage: React.FC = () => {
       <DeleteTransactionModal
         transaction={deleteTargetTxn}
         onClose={() => setDeleteTargetTxn(null)}
+      />
+
+      <EditTransactionModal
+        transaction={editTargetTxn}
+        onClose={() => setEditTargetTxn(null)}
       />
     </div>
   );

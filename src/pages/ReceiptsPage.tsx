@@ -14,6 +14,7 @@ import {
   FileText,
   Camera,
   Trash2,
+  Edit2,
 } from 'lucide-react';
 import { useAccounting } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -22,6 +23,7 @@ import { NewReceiptModal } from '@/components/receipts/NewReceiptModal';
 import { PrintReceiptModal } from '@/components/receipts/PrintReceiptModal';
 import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
 import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
+import { EditTransactionModal } from '@/components/common/EditTransactionModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type ModeFilterType = 'ALL' | 'Cash' | 'UPI' | 'Bank' | 'Cheque';
@@ -34,6 +36,7 @@ export const ReceiptsPage: React.FC = () => {
   const [selectedReceiptForPrint, setSelectedReceiptForPrint] = useState<Transaction | null>(null);
   const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
   const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
+  const [editTargetTxn, setEditTargetTxn] = useState<Transaction | null>(null);
 
   // Filters state
   const [dateFilter, setDateFilter] = useState<DateFilterType>('TODAY');
@@ -532,6 +535,14 @@ export const ReceiptsPage: React.FC = () => {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditTargetTxn(r)}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                            title="Edit receipt"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
                           {(activeRole === 'Admin' || r.date === getTodayISO()) && (
                             <button
                               type="button"
@@ -670,6 +681,11 @@ export const ReceiptsPage: React.FC = () => {
       <DeleteTransactionModal
         transaction={deleteTargetTxn}
         onClose={() => setDeleteTargetTxn(null)}
+      />
+
+      <EditTransactionModal
+        transaction={editTargetTxn}
+        onClose={() => setEditTargetTxn(null)}
       />
     </div>
   );

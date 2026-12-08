@@ -18,6 +18,7 @@ import {
   Trash2,
   ShieldAlert,
   CheckCheck,
+  Edit2,
 } from 'lucide-react';
 import { useAccounting, BranchFilter } from '@/context/AccountingContext';
 import { Transaction } from '@/data/mockAccountingData';
@@ -28,6 +29,7 @@ import { NewPaymentModal } from '@/components/payments/NewPaymentModal';
 import { PrintPaymentVoucherModal } from '@/components/payments/PrintPaymentVoucherModal';
 import { PhotoPreviewModal } from '@/components/common/PhotoPreviewModal';
 import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
+import { EditTransactionModal } from '@/components/common/EditTransactionModal';
 
 type DateFilterType = 'TODAY' | 'YESTERDAY' | 'WEEK' | 'ALL';
 type TxnTypeFilter = 'ALL' | 'IN' | 'OUT' | 'CASH' | 'BANK';
@@ -65,6 +67,7 @@ export const DashboardPage: React.FC = () => {
   const [printPaymentTxn, setPrintPaymentTxn] = useState<Transaction | null>(null);
   const [previewPhotoTxn, setPreviewPhotoTxn] = useState<Transaction | null>(null);
   const [deleteTargetTxn, setDeleteTargetTxn] = useState<Transaction | null>(null);
+  const [editTargetTxn, setEditTargetTxn] = useState<Transaction | null>(null);
 
   // Filter transactions by selected date range
   const todayISO = getTodayISO();
@@ -766,18 +769,30 @@ export const DashboardPage: React.FC = () => {
 
                       {/* Action */}
                       <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
-                        {(activeRole === 'Admin' || txn.date === todayISO) ? (
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTargetTxn(txn)}
-                            className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
-                            title={activeRole === 'Admin' ? 'Delete entry' : "Delete today's entry (notifies Admin)"}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        ) : (
-                          <span className="text-[10px] text-slate-300">-</span>
-                        )}
+                        <div className="flex items-center justify-center gap-1">
+                          {(txn.type === 'RECEIPT' || txn.type === 'PAYMENT') && (
+                            <button
+                              type="button"
+                              onClick={() => setEditTargetTxn(txn)}
+                              className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                              title="Edit entry"
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          {(activeRole === 'Admin' || txn.date === todayISO) ? (
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetTxn(txn)}
+                              className="rounded-full p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                              title={activeRole === 'Admin' ? 'Delete entry' : "Delete today's entry (notifies Admin)"}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-slate-300">-</span>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1006,6 +1021,11 @@ export const DashboardPage: React.FC = () => {
       <DeleteTransactionModal
         transaction={deleteTargetTxn}
         onClose={() => setDeleteTargetTxn(null)}
+      />
+
+      <EditTransactionModal
+        transaction={editTargetTxn}
+        onClose={() => setEditTargetTxn(null)}
       />
     </div>
   );

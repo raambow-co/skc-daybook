@@ -1,9 +1,11 @@
-import React from 'react';
-import { X, Printer } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Printer, Edit2, Trash2 } from 'lucide-react';
 import { Transaction } from '@/data/mockAccountingData';
-import { formatIndianCurrency, formatDateToIndian } from '@/utils/formatters';
+import { formatIndianCurrency, formatDateToIndian, getTodayISO } from '@/utils/formatters';
 import { numberToIndianWords } from '@/utils/numberToWords';
 import { useAccounting } from '@/context/AccountingContext';
+import { EditTransactionModal } from '@/components/common/EditTransactionModal';
+import { DeleteTransactionModal } from '@/components/common/DeleteTransactionModal';
 
 interface PrintPaymentVoucherModalProps {
   payment: Transaction | null;
@@ -14,9 +16,13 @@ export const PrintPaymentVoucherModal: React.FC<PrintPaymentVoucherModalProps> =
   payment,
   onClose,
 }) => {
-  const { companySettings } = useAccounting();
+  const { companySettings, activeRole } = useAccounting();
+  const [isEditing, setIsEditing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (!payment) return null;
+
+  const canDelete = activeRole === 'Admin' || payment.date === getTodayISO();
 
   const handlePrint = () => {
     window.print();
@@ -37,6 +43,26 @@ export const PrintPaymentVoucherModal: React.FC<PrintPaymentVoucherModalProps> =
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition-all cursor-pointer"
+              title="Edit Payment"
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </button>
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => setIsDeleting(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-all cursor-pointer"
+                title="Delete Payment"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete</span>
+              </button>
+            )}
             <button
               onClick={handlePrint}
               className="inline-flex items-center gap-1.5 rounded-full bg-rose-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-rose-800 transition-all"
@@ -211,6 +237,16 @@ export const PrintPaymentVoucherModal: React.FC<PrintPaymentVoucherModalProps> =
           `
         }} />
       </div>
+      <EditTransactionModal
+        transaction={isEditing ? payment : null}
+        onClose={() => setIsEditing(false)}
+        onSaved={() => onClose()}
+      />
+      <DeleteTransactionModal
+        transaction={isDeleting ? payment : null}
+        onClose={() => setIsDeleting(false)}
+        onDeleted={() => onClose()}
+      />
     </div>
   );
 };
