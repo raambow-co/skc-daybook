@@ -1,5 +1,7 @@
 import React from 'react';
 import { X, Printer, Building2, Download, FileSpreadsheet } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { GeneratedReport } from '@/utils/reportGenerators';
 import { formatIndianCurrency } from '@/utils/formatters';
 import { useAccounting } from '@/context/AccountingContext';
@@ -18,6 +20,120 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const toPdfSafeText = (str: string) => str.replace(/₹\s*/g, 'Rs. ');
+
+  const isCurrencyColumn = (key: string) => {
+    const k = key.toLowerCase();
+    return (
+      k.includes('amount') ||
+      k.includes('paid') ||
+      k.includes('cash') ||
+      k.includes('due') ||
+      k.includes('total') ||
+      k.includes('chitvalue') ||
+      k.includes('in') ||
+      k.includes('out') ||
+      k.includes('net') ||
+      k.includes('opening') ||
+      k.includes('closing') ||
+      k.includes('balance')
+    );
+  };
+
+  const handleDownloadPDF = () => {
+    const orientation = report.columns.length > 7 ? 'landscape' : 'portrait';
+    const pdf = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+
+    // Header
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(14);
+    pdf.text(companySettings.companyName.toUpperCase(), pageWidth / 2, 14, { align: 'center' });
+
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8);
+    pdf.text(
+      `Regd: ${companySettings.regNumber} | License: ${companySettings.chitLicenseNumber} | GSTIN: ${companySettings.gstin} | PAN: ${companySettings.companyPan}`,
+      pageWidth / 2,
+      19,
+      { align: 'center' }
+    );
+    pdf.text(`${companySettings.address} | Ph: ${companySettings.phone}`, pageWidth / 2, 23, {
+      align: 'center',
+    });
+
+    // Title
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(11);
+    pdf.text(report.title.toUpperCase(), pageWidth / 2, 30, { align: 'center' });
+
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8.5);
+    pdf.text(`Period: ${report.periodText}`, 14, 36);
+    pdf.text(`Generated: ${report.generatedAt}`, pageWidth - 14, 36, { align: 'right' });
+
+    // Summary line
+    const summaryText = report.summaryCards
+      .map((c) => `${c.title}: ${toPdfSafeText(c.value)}`)
+      .join('   |   ');
+    pdf.setFontSize(8);
+    pdf.setFont('helvetica', 'bold');
+    pdf.text(summaryText, 14, 42, { maxWidth: pageWidth - 28 });
+
+    const head = [report.columns.map((c) => toPdfSafeText(c.label))];
+    const body = report.rows.map((row) =>
+      report.columns.map((col) => {
+        const val = row[col.key];
+        if (typeof val === 'number' && isCurrencyColumn(col.key)) {
+          const formatted =
+            col.key === 'netFlow'
+              ? `${val >= 0 ? '+' : ''}${formatIndianCurrency(val)}`
+              : formatIndianCurrency(val);
+          return toPdfSafeText(formatted);
+        }
+        return toPdfSafeText(String(val ?? '-'));
+      })
+    );
+
+    const foot =
+      report.totalRow && report.rows.length > 0
+        ? [
+            report.columns.map((col, idx) => {
+              if (idx === 0) return 'TOTAL';
+              const totalVal = report.totalRow?.[col.key];
+              if (totalVal === undefined) return '';
+              if (typeof totalVal === 'number') {
+                return toPdfSafeText(formatIndianCurrency(totalVal));
+              }
+              return toPdfSafeText(String(totalVal));
+            }),
+          ]
+        : undefined;
+
+    const columnStyles: Record<number, { halign: 'left' | 'center' | 'right' }> = {};
+    report.columns.forEach((col, idx) => {
+      if (col.align) columnStyles[idx] = { halign: col.align };
+    });
+
+    autoTable(pdf, {
+      startY: 47,
+      head,
+      body,
+      foot,
+      styles: { fontSize: 7.5, cellPadding: 2 },
+      headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold' },
+      footStyles: { fillColor: [241, 245, 249], textColor: 15, fontStyle: 'bold' },
+      columnStyles,
+      margin: { left: 14, right: 14 },
+    });
+
+    const slug = report.title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    pdf.save(`SKC_${slug}_${new Date().toISOString().slice(0, 10)}.pdf`);
   };
 
   return (
@@ -43,13 +159,13 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
               </button>
             )}
             <button
-              onClick={handlePrint}
+              onClick={handleDownloadPDF}
               type="button"
-              title="Opens print dialog — choose 'Save as PDF' as Destination"
+              title="Download report directly as a PDF file"
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors cursor-pointer"
             >
               <Download className="h-4 w-4 text-slate-500" />
-              <span>Save as PDF (via Print)</span>
+              <span>Save as PDF</span>
             </button>
             <button
               onClick={handlePrint}
@@ -67,13 +183,6 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
               <X className="h-5 w-5" />
             </button>
           </div>
-        </div>
-
-        {/* PDF Save Hint Banner */}
-        <div className="no-print border-b border-blue-100 bg-blue-50/70 px-6 py-2 text-[11px] text-blue-900 flex items-center justify-between gap-2">
-          <span>
-            <strong>Tip:</strong> Click <strong>Download Excel (CSV)</strong> for instant file download, or in the Print popup set <strong>Destination &rarr; Save as PDF</strong>.
-          </span>
         </div>
 
         {/* Printable Document Area */}
