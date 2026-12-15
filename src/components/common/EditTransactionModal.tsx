@@ -38,6 +38,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   const [branch, setBranch] = useState<BranchName>('Eluru');
   const [refNumber, setRefNumber] = useState('');
   const [remarks, setRemarks] = useState('');
+  const [voucherInput, setVoucherInput] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -56,6 +57,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     setBranch(transaction.branch || 'Eluru');
     setRefNumber(transaction.refNumber || '');
     setRemarks(transaction.remarks || '');
+    setVoucherInput(transaction.receiptNumber || transaction.voucherNumber || '');
     setError('');
   }, [transaction, bankAccounts]);
 
@@ -107,6 +109,9 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
       branch,
       refNumber: refNumber.trim() || undefined,
       remarks: remarks.trim() || undefined,
+      ...(isReceipt
+        ? { receiptNumber: voucherInput.trim() || transaction.receiptNumber }
+        : { voucherNumber: voucherInput.trim() || transaction.voucherNumber }),
     };
 
     const result = updateTransaction(transaction.id, updates);
@@ -159,6 +164,20 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               <span>{error}</span>
             </div>
           )}
+
+          {/* Voucher / Receipt Number */}
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              {isReceipt ? 'Receipt No' : 'Voucher No'}
+            </label>
+            <input
+              type="text"
+              value={voucherInput}
+              onChange={(e) => setVoucherInput(e.target.value)}
+              placeholder={isReceipt ? 'e.g. 101 or RCP-1060' : 'e.g. VCH-2001'}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
+            />
+          </div>
 
           {/* Date, Time, Branch */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -210,6 +210,7 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
       remarks: remarks.trim() || undefined,
       date,
       time,
+      receiptNumber: receiptNumber.trim() || undefined,
     });
 
     onSaved(savedTxn, printAfterSave);
@@ -310,8 +311,18 @@ export const NewReceiptModal: React.FC<NewReceiptModalProps> = ({
             </button>
           </div>
 
-          {/* Top Row: Date & Time, Received By */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
+          {/* Top Row: Receipt No, Date & Time, Received By */}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Receipt No</label>
+              <input
+                type="text"
+                value={receiptNumber}
+                onChange={(e) => setReceiptNumber(e.target.value)}
+                placeholder="e.g. 101 or RCP-1060"
+                className="w-full rounded border border-slate-300 bg-white px-2 py-1 text-xs text-emerald-800 font-mono font-bold focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Receipt Date</label>
               <input

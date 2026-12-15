@@ -54,6 +54,7 @@ interface NewReceiptInput {
   remarks?: string;
   date?: string;
   time?: string;
+  receiptNumber?: string;
 }
 
 export interface NewPaymentInput {
@@ -75,6 +76,7 @@ export interface NewPaymentInput {
   remarks?: string;
   date?: string;
   time?: string;
+  receiptNumber?: string;
 }
 
 export interface ContraTransferInput {
@@ -1279,7 +1281,7 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     const newTxn: Transaction = {
       id: nextTxnId,
-      receiptNumber: nextReceiptNum,
+      receiptNumber: input.receiptNumber?.trim() || nextReceiptNum,
       date: input.date || TODAY_STR,
       time: input.time || currentTimeStr,
       customerName: input.customerName.trim(),

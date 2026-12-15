@@ -225,6 +225,7 @@ export const generateOperationalReport = (
         }
       } else if (isContra) {
         if (t.type === 'CONTRA_DEPOSIT') {
+          outAmt = t.moneyOut;
           runningCash -= t.moneyOut;
           cashOutflow += t.moneyOut;
           if (isCleared) {
@@ -232,6 +233,7 @@ export const generateOperationalReport = (
             bankInflow += t.moneyIn;
           }
         } else if (t.type === 'CONTRA_WITHDRAWAL') {
+          inAmt = t.moneyIn;
           runningCash += t.moneyIn;
           cashInflow += t.moneyIn;
           if (isCleared) {
@@ -242,7 +244,15 @@ export const generateOperationalReport = (
       }
 
       const netImpact = inAmt - outAmt;
-      const typeLabel = isReceipt ? 'Money In' : isPayment ? 'Money Out' : 'Contra Movement';
+      const typeLabel = isReceipt
+        ? 'Money In'
+        : isPayment
+          ? 'Money Out'
+          : t.type === 'CONTRA_DEPOSIT'
+            ? 'Cash -> Bank'
+            : t.type === 'CONTRA_WITHDRAWAL'
+              ? 'Bank -> Cash'
+              : 'Bank Transfer';
 
       return {
         sno: idx + 1,
