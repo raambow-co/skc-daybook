@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer, Building2, Download, FileSpreadsheet } from 'lucide-react';
+import { X, Printer, Building2, Download, FileSpreadsheet, Mail } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { GeneratedReport } from '@/utils/reportGenerators';
@@ -47,40 +47,37 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
     const pdf = new jsPDF({ orientation, unit: 'mm', format: 'a4' });
     const pageWidth = pdf.internal.pageSize.getWidth();
 
-    // Header
+    // Header (Company name & report title only)
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(14);
     pdf.text(companySettings.companyName.toUpperCase(), pageWidth / 2, 14, { align: 'center' });
 
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8);
-    pdf.text(
-      `Regd: ${companySettings.regNumber} | License: ${companySettings.chitLicenseNumber} | GSTIN: ${companySettings.gstin} | PAN: ${companySettings.companyPan}`,
-      pageWidth / 2,
-      19,
-      { align: 'center' }
-    );
-    pdf.text(`${companySettings.address} | Ph: ${companySettings.phone}`, pageWidth / 2, 23, {
-      align: 'center',
-    });
-
     // Title
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(11);
-    pdf.text(report.title.toUpperCase(), pageWidth / 2, 30, { align: 'center' });
+    pdf.text(report.title.toUpperCase(), pageWidth / 2, 22, { align: 'center' });
 
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(8.5);
-    pdf.text(`Period: ${report.periodText}`, 14, 36);
-    pdf.text(`Generated: ${report.generatedAt}`, pageWidth - 14, 36, { align: 'right' });
+    pdf.text(`Period: ${report.periodText}`, 14, 29);
+    pdf.text(`Generated: ${report.generatedAt}`, pageWidth - 14, 29, { align: 'right' });
 
-    // Summary line
-    const summaryText = report.summaryCards
-      .map((c) => `${c.title}: ${toPdfSafeText(c.value)}`)
-      .join('   |   ');
+    // Summary line + Opening/Closing/Difference
+    const summaryParts = report.summaryCards.map((c) => `${c.title}: ${toPdfSafeText(c.value)}`);
+    if (
+      report.openingBalance !== undefined &&
+      report.closingBalance !== undefined &&
+      report.balanceDifference !== undefined
+    ) {
+      const diffSign = report.balanceDifference >= 0 ? '+' : '';
+      summaryParts.push(
+        `Opening: ${toPdfSafeText(formatIndianCurrency(report.openingBalance))} | Closing: ${toPdfSafeText(formatIndianCurrency(report.closingBalance))} | Difference: ${diffSign}${toPdfSafeText(formatIndianCurrency(report.balanceDifference))}`
+      );
+    }
+    const summaryText = summaryParts.join('   |   ');
     pdf.setFontSize(8);
     pdf.setFont('helvetica', 'bold');
-    pdf.text(summaryText, 14, 42, { maxWidth: pageWidth - 28 });
+    pdf.text(summaryText, 14, 35, { maxWidth: pageWidth - 28 });
 
     const head = [report.columns.map((c) => toPdfSafeText(c.label))];
     const body = report.rows.map((row) =>
@@ -118,7 +115,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
     });
 
     autoTable(pdf, {
-      startY: 47,
+      startY: 42,
       head,
       body,
       foot,
@@ -134,6 +131,34 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_|_$/g, '');
     pdf.save(`SKC_${slug}_${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
+
+  const handleEmailStatement = () => {
+    handleDownloadPDF();
+    const lines = [
+      `${companySettings.companyName}`,
+      `Statement: ${report.title}`,
+      `Period: ${report.periodText}`,
+      '',
+      ...report.summaryCards.map((c) => `${c.title}: ${c.value}`),
+    ];
+    if (
+      report.openingBalance !== undefined &&
+      report.closingBalance !== undefined &&
+      report.balanceDifference !== undefined
+    ) {
+      const diffSign = report.balanceDifference >= 0 ? '+' : '';
+      lines.push(
+        '',
+        `Opening Balance: ${formatIndianCurrency(report.openingBalance)}`,
+        `Closing Balance: ${formatIndianCurrency(report.closingBalance)}`,
+        `Difference (Closing - Opening): ${diffSign}${formatIndianCurrency(report.balanceDifference)}`
+      );
+    }
+    lines.push('', 'Please find the downloaded PDF statement attached.');
+    const subject = encodeURIComponent(`${companySettings.companyName} - ${report.title} (${report.periodText})`);
+    const body = encodeURIComponent(lines.join('\n'));
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
   };
 
   return (
@@ -158,6 +183,15 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
                 <span>Download Excel (CSV)</span>
               </button>
             )}
+            <button
+              onClick={handleEmailStatement}
+              type="button"
+              title="Download PDF and open email draft with statement summary"
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-800 shadow-2xs hover:bg-indigo-100 transition-colors cursor-pointer"
+            >
+              <Mail className="h-4 w-4 text-indigo-600" />
+              <span>Email Statement</span>
+            </button>
             <button
               onClick={handleDownloadPDF}
               type="button"
@@ -196,15 +230,6 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
                   {companySettings.companyName}
                 </h1>
               </div>
-              <p className="text-[11px] font-semibold text-slate-600 tracking-wide">
-                Govt. Regd. No: {companySettings.regNumber} &bull; Chit Fund License: {companySettings.chitLicenseNumber} &bull; GSTIN: {companySettings.gstin} &bull; PAN: {companySettings.companyPan}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {companySettings.address}
-              </p>
-              <p className="text-[10px] text-slate-500">
-                Phone: {companySettings.phone} &bull; Email: {companySettings.email}
-              </p>
               <div className="mt-3 inline-block bg-slate-900 text-white px-5 py-1 text-xs font-bold uppercase tracking-wider rounded">
                 {report.title}
               </div>
@@ -221,6 +246,43 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({ isOpen, repo
                 <span className="font-mono font-medium text-slate-800">{report.generatedAt}</span>
               </div>
             </div>
+
+            {/* Opening Balance, Closing Balance & Difference */}
+            {report.openingBalance !== undefined &&
+              report.closingBalance !== undefined &&
+              report.balanceDifference !== undefined && (
+                <div className="grid grid-cols-3 gap-3 mt-3 mb-1 rounded-lg border border-slate-300 bg-slate-50 p-3 text-center">
+                  <div>
+                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      Opening Balance
+                    </div>
+                    <div className="text-sm font-mono font-bold text-slate-900 mt-0.5">
+                      {formatIndianCurrency(report.openingBalance)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      Closing Balance
+                    </div>
+                    <div className="text-sm font-mono font-bold text-slate-900 mt-0.5">
+                      {formatIndianCurrency(report.closingBalance)}
+                    </div>
+                  </div>
+                  <div className="rounded border border-slate-200 bg-white py-1">
+                    <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      Difference (Closing - Opening)
+                    </div>
+                    <div
+                      className={`text-sm font-mono font-black mt-0.5 ${
+                        report.balanceDifference >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                      }`}
+                    >
+                      {report.balanceDifference >= 0 ? '+' : ''}
+                      {formatIndianCurrency(report.balanceDifference)}
+                    </div>
+                  </div>
+                </div>
+              )}
 
             {/* Summary KPI Cards Grid */}
             <div className="grid grid-cols-4 gap-3 py-4">

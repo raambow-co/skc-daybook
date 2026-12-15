@@ -55,6 +55,9 @@ export interface GeneratedReport {
   periodText: string;
   generatedAt: string;
   summaryCards: ReportSummaryCard[];
+  openingBalance?: number;
+  closingBalance?: number;
+  balanceDifference?: number;
   columns: ReportColumn[];
   rows: any[];
   totalRow?: { [key: string]: any };
@@ -287,6 +290,9 @@ export const generateOperationalReport = (
       subtitle: 'Complete chronological cashflow register — all money in, all money out, net daily flow, and closing liquidity.',
       periodText,
       generatedAt,
+      openingBalance: totalOpeningLiquidity,
+      closingBalance: totalClosingLiquidity,
+      balanceDifference: totalClosingLiquidity - totalOpeningLiquidity,
       summaryCards: [
         { title: 'Total Money In (+)', value: formatIndianCurrency(totalInflow), subtitle: `Cash: ${formatIndianCurrency(cashInflow)} | Bank: ${formatIndianCurrency(bankInflow)}`, color: 'emerald' },
         { title: 'Total Money Out (-)', value: formatIndianCurrency(totalOutflow), subtitle: `Cash: ${formatIndianCurrency(cashOutflow)} | Bank: ${formatIndianCurrency(bankOutflow)}`, color: 'rose' },
@@ -441,6 +447,9 @@ export const generateOperationalReport = (
       subtitle: 'Date-by-date daily cashflow audit — opening funds, daily money in, daily money out, net daily change, and closing funds for every single day.',
       periodText,
       generatedAt,
+      openingBalance: rows[0]?.openingBalance ?? fallbackTotal,
+      closingBalance: latestClosing,
+      balanceDifference: latestClosing - (rows[0]?.openingBalance ?? fallbackTotal),
       summaryCards: [
         { title: 'Total Money In (+)', value: formatIndianCurrency(grandTotalIn), subtitle: 'Total collections in period', color: 'emerald' },
         { title: 'Total Money Out (-)', value: formatIndianCurrency(grandTotalOut), subtitle: 'Total disbursements in period', color: 'rose' },
@@ -660,6 +669,9 @@ export const generateOperationalReport = (
       subtitle: 'Strict cash-only reconciliation of office vault in-hand collections and disbursements.',
       periodText,
       generatedAt,
+      openingBalance: openingCash,
+      closingBalance: closingCash,
+      balanceDifference: closingCash - openingCash,
       summaryCards: [
         { title: 'Opening Cash Balance', value: formatIndianCurrency(openingCash), subtitle: 'Balance at period start', color: 'slate' },
         { title: 'Total Cash Receipts (+)', value: formatIndianCurrency(totalInflow), subtitle: 'Collections + Withdrawals', color: 'emerald' },
@@ -763,6 +775,9 @@ export const generateOperationalReport = (
       subtitle: 'Consolidated bank statement reconciliation with cleared deposits, transfers and pending cheques.',
       periodText,
       generatedAt,
+      openingBalance: openingBankSum,
+      closingBalance: closingBank,
+      balanceDifference: closingBank - openingBankSum,
       summaryCards: [
         { title: 'Opening Bank Balance', value: formatIndianCurrency(openingBankSum), subtitle: 'Consolidated accounts', color: 'slate' },
         { title: 'Cleared Receipts (+)', value: formatIndianCurrency(totalClearedIn), subtitle: 'UPI, NEFT & cleared cheques', color: 'emerald' },

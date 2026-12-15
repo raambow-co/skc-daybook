@@ -39,6 +39,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
   const [refNumber, setRefNumber] = useState('');
   const [remarks, setRemarks] = useState('');
   const [voucherInput, setVoucherInput] = useState('');
+  const [chequeStatus, setChequeStatus] = useState<'CLEARED' | 'PENDING' | 'BOUNCED'>('CLEARED');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -58,12 +59,14 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     setRefNumber(transaction.refNumber || '');
     setRemarks(transaction.remarks || '');
     setVoucherInput(transaction.receiptNumber || transaction.voucherNumber || '');
+    setChequeStatus(transaction.chequeStatus || 'CLEARED');
     setError('');
   }, [transaction, bankAccounts]);
 
   if (!transaction) return null;
 
   const isReceipt = transaction.type === 'RECEIPT';
+  const isContra = transaction.type.startsWith('CONTRA');
   const voucherNo = transaction.receiptNumber || transaction.voucherNumber || transaction.id;
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -85,27 +88,39 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
     }
 
     const selectedBank =
-      paymentMode !== 'Cash'
+      isContra || paymentMode !== 'Cash'
         ? bankAccounts.find((b) => b.id === bankAccountId) || bankAccounts[0]
         : undefined;
+
+    const cleanCustomerName = customerName.trim().replace(/&bull;/g, '•');
 
     const updates: Partial<Transaction> = {
       date,
       time: time.trim() || transaction.time,
-      customerName: customerName.trim(),
+      customerName: cleanCustomerName,
       particulars: particulars.trim(),
-      chitGroup: chitGroup.trim() || 'General',
-      ticketNumber: ticketNumber.trim() || undefined,
-      category: !isReceipt ? category.trim() || undefined : transaction.category,
+      chitGroup: isContra ? '-' : chitGroup.trim() || 'General',
+      ticketNumber: isContra ? undefined : ticketNumber.trim() || undefined,
+      category: isContra
+        ? 'Internal Contra'
+        : !isReceipt
+          ? category.trim() || undefined
+          : transaction.category,
       paymentMode,
-      moneyIn: isReceipt ? numAmount : 0,
-      moneyOut: isReceipt ? 0 : numAmount,
+      moneyIn: isContra || isReceipt ? numAmount : 0,
+      moneyOut: isContra || !isReceipt ? numAmount : 0,
       bankAccountId: selectedBank?.id,
-      bankAccountName: selectedBank ? `${selectedBank.bankName}` : undefined,
+      bankAccountName: selectedBank
+        ? isContra
+          ? `${selectedBank.bankName} (**** ${selectedBank.accountNumber.slice(-4)})`
+          : `${selectedBank.bankName}`
+        : undefined,
       chequeStatus:
         paymentMode === 'Cheque'
-          ? transaction.chequeStatus || 'PENDING'
-          : undefined,
+          ? chequeStatus
+          : isContra
+            ? 'CLEARED'
+            : undefined,
       branch,
       refNumber: refNumber.trim() || undefined,
       remarks: remarks.trim() || undefined,
@@ -143,7 +158,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-black text-slate-900">
-                Edit {isReceipt ? 'Receipt' : 'Payment'} Entry
+                Edit {isContra ? 'Bank / Contra' : isReceipt ? 'Receipt' : 'Payment'} Entry
               </h2>
               <p className="text-[11px] font-medium text-slate-600 font-mono">{voucherNo}</p>
             </div>
@@ -264,7 +279,7 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               </select>
             </div>
 
-            {paymentMode !== 'Cash' ? (
+            {isContra || paymentMode !== 'Cash' ? (
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">
                   Bank Account
@@ -296,6 +311,24 @@ export const EditTransactionModal: React.FC<EditTransactionModalProps> = ({
               </div>
             )}
           </div>
+
+          {/* Cheque Status (when payment mode is Cheque) */}
+          {paymentMode === 'Cheque' && (
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                Cheque Status
+              </label>
+              <select
+                value={chequeStatus}
+                onChange={(e) => setChequeStatus(e.target.value as 'CLEARED' | 'PENDING' | 'BOUNCED')}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
+              >
+                <option value="CLEARED">CLEARED</option>
+                <option value="PENDING">PENDING</option>
+                <option value="BOUNCED">BOUNCED</option>
+              </select>
+            </div>
+          )}
 
           {/* Chit Group & Ticket / Category */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -53,6 +53,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isAlertsOpen, setIsAlertsOpen] = useState(false);
+  const [pushPerm, setPushPerm] = useState<string>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+
+  const handleEnablePush = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    const perm = await Notification.requestPermission();
+    setPushPerm(perm);
+  };
   const dropdownRef = useRef<HTMLDivElement>(null);
   const alertsRef = useRef<HTMLDivElement>(null);
 
@@ -448,6 +457,33 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   </button>
                 )}
               </div>
+
+              {activeRole === 'Admin' && (
+                <div className="border-b border-slate-100 bg-blue-50/70 px-4 py-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-blue-900">
+                    Credit/Debit Push Alerts:
+                  </span>
+                  {pushPerm === 'granted' ? (
+                    <span className="rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      Active
+                    </span>
+                  ) : pushPerm === 'denied' ? (
+                    <span className="text-[10px] font-bold text-rose-700">
+                      Blocked in Browser
+                    </span>
+                  ) : pushPerm === 'unsupported' ? (
+                    <span className="text-[10px] text-slate-500">Not Supported</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleEnablePush}
+                      className="rounded-full bg-blue-600 px-2.5 py-0.5 text-[10px] font-bold text-white hover:bg-blue-700 transition-colors cursor-pointer"
+                    >
+                      Enable Alerts
+                    </button>
+                  )}
+                </div>
+              )}
 
               {activeRole === 'Admin' ? (
                 <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">

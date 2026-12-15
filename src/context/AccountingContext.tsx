@@ -636,6 +636,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
   const pendingTxnWritesRef = useRef<Map<string, Transaction>>(new Map());
   const pendingTxnDeletesRef = useRef<Set<string>>(new Set());
+  const knownTxnIdsRef = useRef<Set<string> | null>(null);
+  const activeRoleRef = useRef<EmployeeRole>(activeRole);
+
+  useEffect(() => {
+    activeRoleRef.current = activeRole;
+  }, [activeRole]);
 
   // Firestore real-time cloud sync helpers
   const syncDocToCloud = (collectionName: string, docId: string, data: unknown) => {
@@ -684,6 +690,36 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           if (a.date !== b.date) return b.date.localeCompare(a.date);
           return b.id.localeCompare(a.id);
         });
+
+        // Fire browser/phone push notification to Admin when new Credits or Debits arrive
+        if (knownTxnIdsRef.current === null) {
+          knownTxnIdsRef.current = new Set(merged.map((t) => t.id));
+        } else {
+          const newEntries = merged.filter((t) => !knownTxnIdsRef.current!.has(t.id));
+          newEntries.forEach((t) => {
+            knownTxnIdsRef.current!.add(t.id);
+            if (
+              activeRoleRef.current === 'Admin' &&
+              (t.type === 'RECEIPT' || t.type === 'PAYMENT') &&
+              typeof window !== 'undefined' &&
+              'Notification' in window &&
+              Notification.permission === 'granted'
+            ) {
+              const isCredit = t.type === 'RECEIPT';
+              const amt = isCredit ? t.moneyIn : t.moneyOut;
+              const title = isCredit
+                ? `Credit Entry (+ ₹${amt.toLocaleString('en-IN')})`
+                : `Debit Entry (- ₹${amt.toLocaleString('en-IN')})`;
+              const body = `${t.customerName} • ${t.paymentMode}${t.branch ? ` • ${t.branch}` : ''} • By ${t.recordedBy}`;
+              try {
+                new Notification(title, { body, tag: t.id });
+              } catch {
+                // Ignore Notification constructor restrictions on unsupported browsers
+              }
+            }
+          });
+        }
+
         setTransactions(merged);
       },
       (err) => {
@@ -1398,12 +1434,12 @@ export const AccountingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     let paymentMode: Transaction['paymentMode'] = 'Cash';
 
     if (input.type === 'CONTRA_DEPOSIT') {
-      custName = `Cash Deposit &bull; ${input.bankAccountName}`;
+      custName = `Cash Deposit • ${input.bankAccountName}`;
       moneyIn = input.amount; // Enters bank
       moneyOut = input.amount; // Leaves vault
       paymentMode = 'Cash';
     } else if (input.type === 'CONTRA_WITHDRAWAL') {
-      custName = `Cash Withdrawal &bull; ${input.bankAccountName}`;
+      custName = `Cash Withdrawal • ${input.bankAccountName}`;
       moneyIn = input.amount; // Enters vault
       moneyOut = input.amount; // Leaves bank
       paymentMode = 'Cash';

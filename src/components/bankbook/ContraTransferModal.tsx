@@ -22,7 +22,7 @@ export const ContraTransferModal: React.FC<ContraTransferModalProps> = ({
   const [bankAccountId, setBankAccountId] = useState(bankAccounts[0]?.id || 'BANK-01');
   const [targetBankAccountId, setTargetBankAccountId] = useState(bankAccounts[1]?.id || 'BANK-02');
   const [amount, setAmount] = useState('');
-  const [particulars, setParticulars] = useState('Cash Deposit into Bank');
+  const [particulars, setParticulars] = useState('Paid to Company Account');
   const [refNumber, setRefNumber] = useState('');
   const [remarks, setRemarks] = useState('');
   const [date, setDate] = useState(() => getTodayISO());
@@ -34,7 +34,7 @@ export const ContraTransferModal: React.FC<ContraTransferModalProps> = ({
     setActiveTab(tab);
     setError('');
     if (tab === 'CONTRA_DEPOSIT') {
-      setParticulars('Cash Deposit from Office Vault into Bank');
+      setParticulars('Paid to Company Account');
     } else if (tab === 'CONTRA_WITHDRAWAL') {
       setParticulars('Cash Withdrawal for Office Counter from Bank');
     } else {
@@ -272,6 +272,28 @@ export const ContraTransferModal: React.FC<ContraTransferModalProps> = ({
                 onChange={(e) => setParticulars(e.target.value)}
                 className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
               />
+              {activeTab === 'CONTRA_DEPOSIT' && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {[
+                    'Paid to Company Account',
+                    'Company Bank Account Deposit',
+                    'Daily Collection Paid to Company A/c',
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setParticulars(preset)}
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors cursor-pointer ${
+                        particulars === preset
+                          ? 'border-blue-600 bg-blue-50 text-blue-800'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

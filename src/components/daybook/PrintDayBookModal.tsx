@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Printer } from 'lucide-react';
+import { X, Printer, Mail } from 'lucide-react';
 import { Transaction } from '@/data/mockAccountingData';
 import { formatIndianCurrency } from '@/utils/formatters';
 import { useAccounting } from '@/context/AccountingContext';
@@ -38,6 +38,26 @@ export const PrintDayBookModal: React.FC<PrintDayBookModalProps> = ({
     window.print();
   };
 
+  const balanceDifference = closingCash - openingCash;
+
+  const handleEmailDayBook = () => {
+    const diffSign = balanceDifference >= 0 ? '+' : '';
+    const subject = encodeURIComponent(`${companySettings.companyName} - Day Book Statement (${dateLabel})`);
+    const body = encodeURIComponent(
+      [
+        companySettings.companyName,
+        `Day Book Statement: ${dateLabel}`,
+        '',
+        `Opening Balance: ${formatIndianCurrency(openingCash)}`,
+        `Total Receipts (In): + ${formatIndianCurrency(totalReceipts)}`,
+        `Total Payments (Out): - ${formatIndianCurrency(totalPayments)}`,
+        `Closing Balance: ${formatIndianCurrency(closingCash)}`,
+        `Difference (Closing - Opening): ${diffSign}${formatIndianCurrency(balanceDifference)}`,
+      ].join('\n')
+    );
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
       <div className="relative w-full max-w-4xl rounded-3xl border border-slate-200/80 bg-white shadow-2xl overflow-hidden my-6">
@@ -50,6 +70,14 @@ export const PrintDayBookModal: React.FC<PrintDayBookModalProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleEmailDayBook}
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-800 shadow-xs hover:bg-indigo-100 transition-colors cursor-pointer"
+            >
+              <Mail className="h-3.5 w-3.5 text-indigo-600" />
+              <span>Email Statement</span>
+            </button>
             <button
               onClick={handlePrint}
               className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-800 transition-colors"
@@ -77,21 +105,15 @@ export const PrintDayBookModal: React.FC<PrintDayBookModalProps> = ({
             <h1 className="text-lg font-black text-slate-950 uppercase tracking-tight mt-0.5">
               {companySettings.companyName}
             </h1>
-            <p className="text-[10px] text-slate-600 font-medium">
-              CR No: {companySettings.chitLicenseNumber} &bull; CIN: {companySettings.regNumber} &bull; {companySettings.branch}
-            </p>
-            <p className="text-[10px] text-slate-600 font-mono font-semibold mt-0.5">
-              GSTIN: {companySettings.gstin} &bull; Company PAN: {companySettings.companyPan}
-            </p>
             <div className="inline-block mt-1.5 rounded bg-slate-900 px-3 py-0.5 text-[10px] font-bold text-white uppercase tracking-wider">
               DAY BOOK STATEMENT &bull; {dateLabel}
             </div>
           </div>
 
-          {/* Opening & Closing Balance Summary */}
-          <div className="mt-4 grid grid-cols-4 gap-3 bg-slate-50 p-3 rounded border border-slate-300 text-xs text-center font-mono">
+          {/* Opening & Closing Balance Summary + Difference */}
+          <div className="mt-4 grid grid-cols-5 gap-2.5 bg-slate-50 p-3 rounded border border-slate-300 text-xs text-center font-mono">
             <div>
-              <span className="text-[10px] font-bold uppercase text-slate-500 block font-sans">Opening Cash</span>
+              <span className="text-[10px] font-bold uppercase text-slate-500 block font-sans">Opening Balance</span>
               <span className="text-sm font-bold text-slate-900">{formatIndianCurrency(openingCash)}</span>
             </div>
             <div>
@@ -103,8 +125,14 @@ export const PrintDayBookModal: React.FC<PrintDayBookModalProps> = ({
               <span className="text-sm font-bold text-rose-800">- {formatIndianCurrency(totalPayments)}</span>
             </div>
             <div className="bg-white rounded border border-slate-300 py-1">
-              <span className="text-[10px] font-bold uppercase text-slate-700 block font-sans">Closing Cash</span>
+              <span className="text-[10px] font-bold uppercase text-slate-700 block font-sans">Closing Balance</span>
               <span className="text-sm font-black text-blue-950">{formatIndianCurrency(closingCash)}</span>
+            </div>
+            <div className="bg-white rounded border border-slate-300 py-1">
+              <span className="text-[10px] font-bold uppercase text-slate-700 block font-sans">Difference</span>
+              <span className={`text-sm font-black ${balanceDifference >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                {balanceDifference >= 0 ? '+' : ''}{formatIndianCurrency(balanceDifference)}
+              </span>
             </div>
           </div>
 
@@ -138,14 +166,14 @@ export const PrintDayBookModal: React.FC<PrintDayBookModalProps> = ({
 
                 {rows.map((row) => {
                   const vchNo = row.receiptNumber || row.voucherNumber || row.id;
-                  const isCredit = row.type === 'RECEIPT';
+                  const isCredit = row.type === 'RECEIPT' || row.type === 'CONTRA_WITHDRAWAL';
                   return (
                     <tr key={row.id} className="hover:bg-slate-50">
                       <td className="py-1.5 px-2 border-r border-slate-300 text-center font-mono">{row.sNo}</td>
                       <td className="py-1.5 px-2 border-r border-slate-300 font-mono text-[10px] whitespace-nowrap">{row.time}</td>
                       <td className="py-1.5 px-2 border-r border-slate-300 font-mono text-[10px] font-bold text-slate-800">{vchNo}</td>
                       <td className="py-1.5 px-2 border-r border-slate-300">
-                        <span className="font-bold text-slate-900">{row.customerName}</span>
+                        <span className="font-bold text-slate-900">{row.customerName.replace(/&bull;/g, '•')}</span>
                         <span className="text-slate-500 ml-1.5 text-[10px] font-normal">({row.particulars})</span>
                       </td>
                       <td className="py-1.5 px-2 border-r border-slate-300 text-center text-[10px] font-semibold">{row.paymentMode}</td>

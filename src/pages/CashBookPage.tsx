@@ -689,16 +689,14 @@ export const CashBookPage: React.FC = () => {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
-                          {(row.type === 'RECEIPT' || row.type === 'PAYMENT') && (
-                            <button
-                              type="button"
-                              onClick={() => setEditTargetTxn(row)}
-                              className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
-                              title="Edit entry"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setEditTargetTxn(row)}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                            title="Edit entry"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
                           {(activeRole === 'Admin' || row.date === getTodayISO()) && (
                             <button
                               type="button"

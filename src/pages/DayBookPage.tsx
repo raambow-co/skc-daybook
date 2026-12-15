@@ -130,17 +130,15 @@ export const DayBookPage: React.FC = () => {
     const computedRows: ChronologicalRow[] = [];
 
     sorted.forEach((txn, index) => {
-      // Only cash transactions affect running cash balance
-      if (txn.paymentMode === 'Cash') {
-        if (txn.type === 'RECEIPT') {
-          currentCash += txn.moneyIn;
-        } else if (txn.type === 'PAYMENT') {
-          currentCash -= txn.moneyOut;
-        } else if (txn.type === 'CONTRA_DEPOSIT') {
-          currentCash -= txn.moneyOut; // Leaves vault, enters bank
-        } else if (txn.type === 'CONTRA_WITHDRAWAL') {
-          currentCash += txn.moneyIn; // Leaves bank, enters vault
-        }
+      // All credits & debits (Cash, UPI/PhonePe, Bank, Cheque) reflect in running balance
+      if (txn.type === 'RECEIPT') {
+        currentCash += txn.moneyIn;
+      } else if (txn.type === 'PAYMENT') {
+        currentCash -= txn.moneyOut;
+      } else if (txn.type === 'CONTRA_DEPOSIT') {
+        currentCash -= txn.moneyOut; // Leaves counter, enters bank
+      } else if (txn.type === 'CONTRA_WITHDRAWAL') {
+        currentCash += txn.moneyIn; // Leaves bank, enters counter
       }
 
       computedRows.push({
@@ -157,27 +155,21 @@ export const DayBookPage: React.FC = () => {
   const dayBookSummary = useMemo(() => {
     let totalReceipts = 0;
     let totalPayments = 0;
-    let totalCashIn = 0;
-    let totalCashOut = 0;
 
     chronologicalDayRows.forEach((row) => {
       if (row.type === 'RECEIPT') {
         totalReceipts += row.moneyIn;
-        if (row.paymentMode === 'Cash') totalCashIn += row.moneyIn;
       } else if (row.type === 'PAYMENT') {
         totalPayments += row.moneyOut;
-        if (row.paymentMode === 'Cash') totalCashOut += row.moneyOut;
       } else if (row.type === 'CONTRA_DEPOSIT') {
-        // Internal transfer: leaves cash vault to bank
-        if (row.paymentMode === 'Cash') totalCashOut += row.moneyOut;
+        totalPayments += row.moneyOut;
       } else if (row.type === 'CONTRA_WITHDRAWAL') {
-        // Internal transfer: leaves bank to cash vault
-        if (row.paymentMode === 'Cash') totalCashIn += row.moneyIn;
+        totalReceipts += row.moneyIn;
       }
     });
 
     const openingCash = effectiveDayOpeningCash;
-    const closingCash = openingCash + totalCashIn - totalCashOut;
+    const closingCash = openingCash + totalReceipts - totalPayments;
 
     return {
       openingCash,
@@ -710,7 +702,7 @@ export const DayBookPage: React.FC = () => {
               {paginatedRows.length > 0 ? (
                 paginatedRows.map((row) => {
                   const vchNo = row.receiptNumber || row.voucherNumber || row.id;
-                  const isCredit = row.type === 'RECEIPT';
+                  const isCredit = row.type === 'RECEIPT' || row.type === 'CONTRA_WITHDRAWAL';
 
                   return (
                     <tr
@@ -857,16 +849,14 @@ export const DayBookPage: React.FC = () => {
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
-                          {(row.type === 'RECEIPT' || row.type === 'PAYMENT') && (
-                            <button
-                              type="button"
-                              onClick={() => setEditTargetTxn(row)}
-                              className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
-                              title="Edit entry"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setEditTargetTxn(row)}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                            title="Edit entry"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
                           {(activeRole === 'Admin' || row.date === getTodayISO()) && (
                             <button
                               type="button"

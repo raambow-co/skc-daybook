@@ -176,6 +176,21 @@ export const MOCK_EMPLOYEES: Employee[] = [
     address: 'Chintalapudi Mandal, Chintalapudi',
     notes: 'Chintalapudi branch field collections',
   },
+  {
+    id: 'EMP-006',
+    name: 'Lalitha',
+    phone: '9000000000',
+    email: 'lalitha@sivakaverichits.com',
+    designation: 'Branch Staff',
+    role: 'Employee',
+    branch: 'Eluru',
+    loginId: 'lalitha-skc',
+    password: 'Lalitha*456',
+    joiningDate: '2026-12-15',
+    status: 'Active',
+    address: 'Eluru & Chintalapudi',
+    notes: 'Staff account for data entry & collections',
+  },
 ];
 
 export const MOCK_ACTIVITY_LOGS: ActivityLogEntry[] = [];

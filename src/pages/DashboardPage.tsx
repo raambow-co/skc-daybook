@@ -647,7 +647,7 @@ export const DashboardPage: React.FC = () => {
             <tbody className="divide-y divide-slate-200 font-sans">
               {paginatedTransactions.length > 0 ? (
                 paginatedTransactions.map((txn) => {
-                  const isMoneyIn = txn.type === 'RECEIPT';
+                  const isMoneyIn = txn.type === 'RECEIPT' || txn.type === 'CONTRA_WITHDRAWAL';
                   return (
                     <tr
                       key={txn.id}
@@ -770,16 +770,14 @@ export const DashboardPage: React.FC = () => {
                       {/* Action */}
                       <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                         <div className="flex items-center justify-center gap-1">
-                          {(txn.type === 'RECEIPT' || txn.type === 'PAYMENT') && (
-                            <button
-                              type="button"
-                              onClick={() => setEditTargetTxn(txn)}
-                              className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
-                              title="Edit entry"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => setEditTargetTxn(txn)}
+                            className="rounded-full p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                            title="Edit entry"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
                           {(activeRole === 'Admin' || txn.date === todayISO) ? (
                             <button
                               type="button"
